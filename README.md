@@ -1,0 +1,93 @@
+# Expense Planner
+
+Petite application **locale** (Next.js) pour budgétiser à partir d'un **mois type** :
+tu saisis tes revenus, dépenses et épargne récurrents, chacun avec une fréquence, et
+l'app te montre à la fois un mois moyen et la **projection sur 12 mois**, catégorie par
+catégorie.
+
+## Fonctionnalités
+
+- **Mois type** : une seule saisie des entrées récurrentes (pas de saisie mois par mois).
+- **Trois types d'entrées** :
+  - **Revenus** (salaire, prime, aide…)
+  - **Dépenses** (loyer, courses, transport…)
+  - **Épargne / mise de côté** (vacances, travaux, loisirs…)
+- **Fréquence par entrée** :
+  - **Mensuel** — compté × 12 sur l'année
+  - **Annuel** — une fois par an
+  - **Ponctuel** — une seule fois dans l'année
+- **Catégories** prédéfinies + possibilité d'ajouter tes propres catégories.
+- **Vue « Mois type »** : résumé en **moyenne mensuelle** (les entrées annuelles et
+  ponctuelles sont lissées sur 12 mois) + liste des entrées avec leur équivalent annuel.
+- **Vue « Sur l'année »** : **totaux annuels par catégorie** pour chaque type, avec la
+  part de chaque catégorie, et le **reste sur l'année** (revenus − dépenses − épargne).
+- **Persistance locale** : tout est stocké dans le `localStorage` de ton
+  navigateur. Aucune donnée n'est envoyée sur un serveur.
+
+## Prérequis
+
+- [Node.js](https://nodejs.org/) 20.9 ou plus récent
+- npm (fourni avec Node.js)
+
+Vérifie les versions installées :
+
+```bash
+node --version
+npm --version
+```
+
+## Lancer le projet en local
+
+Depuis un clone du dépôt :
+
+```bash
+npm ci
+npm run dev
+```
+
+Ouvre ensuite [http://localhost:3000](http://localhost:3000).
+
+`npm ci` installe exactement les dépendances déclarées dans
+[`package-lock.json`](package-lock.json). Lors du développement quotidien,
+`npm install` est également utilisable après une mise à jour des dépendances.
+
+## Lancer la version de production
+
+```bash
+npm ci
+npm run build
+npm run start
+```
+
+L'application est alors disponible sur [http://localhost:3000](http://localhost:3000).
+
+## Vérifier le projet
+
+```bash
+npm run lint
+npm run build
+```
+
+## Commandes disponibles
+
+| Commande | Description |
+| --- | --- |
+| `npm run dev` | Lance le serveur de développement. |
+| `npm run build` | Produit le build optimisé pour la production. |
+| `npm run start` | Lance le build de production (à exécuter après `npm run build`). |
+| `npm run lint` | Vérifie le code avec ESLint. |
+
+## Stack technique
+
+- Next.js 16 (App Router) + React 19
+- TypeScript
+- Tailwind CSS v4
+- Stockage : `localStorage` (client uniquement)
+
+## Notes
+
+Les données étant dans le `localStorage`, elles sont propres à ce navigateur et à
+cette machine. Vider les données du navigateur pour ce site effacera le budget.
+
+> Note : la structure de données a évolué (clé de stockage `…:entries:v2`). Les
+> anciennes données saisies « mois par mois » ne sont pas reprises automatiquement.
