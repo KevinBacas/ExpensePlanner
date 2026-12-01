@@ -18,13 +18,6 @@ export const FREQUENCY_LABELS: Record<Frequency, string> = {
   "one-time": "Ponctuel",
 };
 
-/** Courte description de ce que représente chaque fréquence sur l'année. */
-export const FREQUENCY_HINTS: Record<Frequency, string> = {
-  monthly: "Chaque mois (× 12 sur l'année)",
-  annual: "Une fois par an",
-  "one-time": "Une seule fois dans l'année",
-};
-
 /** Nombre d'occurrences sur une année selon la fréquence. */
 export const FREQUENCY_ANNUAL_FACTOR: Record<Frequency, number> = {
   monthly: 12,

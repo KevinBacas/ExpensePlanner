@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -7,27 +7,22 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Mon budget mensuel",
-  description: "Suivi local des revenus, dépenses et épargne par mois et par catégorie.",
+  title: "Mon budget | Expense Planner",
+  description: "Prépare ton budget mensuel et sa projection annuelle à partir de tes revenus, dépenses et épargne.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f7f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#131b17" },
+  ],
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="fr"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-slate-50 dark:bg-slate-950">{children}</body>
+    <html lang="fr" className={`${geistSans.variable} h-full antialiased`}>
+      <body className="min-h-full bg-budget-canvas font-sans text-budget-ink">{children}</body>
     </html>
   );
 }

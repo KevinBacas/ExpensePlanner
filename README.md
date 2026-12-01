@@ -17,10 +17,11 @@ catégorie.
   - **Annuel** — une fois par an
   - **Ponctuel** — une seule fois dans l'année
 - **Catégories** prédéfinies + possibilité d'ajouter tes propres catégories.
-- **Vue « Mois type »** : résumé en **moyenne mensuelle** (les entrées annuelles et
-  ponctuelles sont lissées sur 12 mois) + liste des entrées avec leur équivalent annuel.
-- **Vue « Sur l'année »** : **totaux annuels par catégorie** pour chaque type, avec la
-  part de chaque catégorie, et le **reste sur l'année** (revenus − dépenses − épargne).
+- **Vue « Mois type »** avec le **reste disponible**, les moyennes mensuelles et une liste
+  filtrable par type. Les entrées annuelles et ponctuelles sont lissées sur 12 mois.
+- **Vue « Année »** avec le **reste annuel** et le détail des totaux par catégorie.
+- **Export Markdown** avec les deux résumés, les montants annuels par entrée et les totaux
+  annuels par catégorie.
 - **Persistance locale** : tout est stocké dans le `localStorage` de ton
   navigateur. Aucune donnée n'est envoyée sur un serveur.
 
