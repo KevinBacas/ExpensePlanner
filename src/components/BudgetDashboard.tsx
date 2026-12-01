@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BudgetIcon } from "@/components/BudgetIcon";
 import { CategoryBreakdown } from "@/components/CategoryBreakdown";
 import { EntryList } from "@/components/EntryList";
@@ -11,6 +11,7 @@ import { useEntries } from "@/hooks/useEntries";
 
 export function BudgetDashboard() {
   const [view, setView] = useState<View>("month");
+  const monthButton = useRef<HTMLButtonElement>(null);
   const {
     loaded, entries, addEntry, removeEntry, updateEntry,
     monthlySummary, annualSummary, annualCategoryTotals,
@@ -41,15 +42,15 @@ export function BudgetDashboard() {
         </div>
       </header>
 
-      <main id="budget" className="mx-auto w-full max-w-6xl px-5 pt-9 pb-14 sm:px-8 sm:pt-12">
-        <div className="mb-6 flex flex-col items-start justify-between gap-5 sm:mb-8 sm:flex-row sm:items-end">
+      <main id="budget" className="mx-auto w-full max-w-6xl px-5 pt-7 pb-14 sm:px-8 sm:pt-11">
+        <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:mb-7 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-4xl font-semibold tracking-[-0.06em] sm:text-[3.5rem] sm:leading-none">Mon budget</h1>
             <p className="mt-2 text-sm text-budget-muted sm:mt-3 sm:text-base">
               {isMonthly ? "Les montants annuels et ponctuels sont répartis sur 12 mois." : "Ton budget projeté sur 12 mois."}
             </p>
           </div>
-          <ViewTabs view={view} onChange={setView} />
+          <ViewTabs view={view} onChange={setView} monthButton={monthButton} />
         </div>
 
         {loaded ? (
@@ -58,7 +59,13 @@ export function BudgetDashboard() {
             {isMonthly ? (
               <EntryList entries={entries} onAdd={addEntry} onUpdate={updateEntry} onRemove={removeEntry} />
             ) : (
-              <CategoryBreakdown totals={annualCategoryTotals} onShowMonth={() => setView("month")} />
+              <CategoryBreakdown
+                totals={annualCategoryTotals}
+                onShowMonth={() => {
+                  setView("month");
+                  monthButton.current?.focus();
+                }}
+              />
             )}
           </div>
         ) : (

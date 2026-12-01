@@ -6,6 +6,7 @@ import {
   FREQUENCY_LABELS,
   TYPE_LABELS,
 } from "@/lib/constants";
+import { formatCurrency, monthlyAverageAmount } from "@/lib/format";
 import type { Entry, EntryInput, EntryType, Frequency } from "@/lib/types";
 
 interface EntryFormProps {
@@ -35,6 +36,11 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
   const categoryInput = useRef<HTMLInputElement>(null);
   const formId = useId();
   const errorId = `${formId}-error`;
+  const frequencyHintId = `${formId}-frequency-hint`;
+  const parsedAmount = Number(amount.replace(/[\u0020\u00a0\u202f]/g, "").replace(",", "."));
+  const roundedAmount = Math.round(parsedAmount * 100) / 100;
+  const validAmount = Number.isFinite(roundedAmount) && roundedAmount > 0;
+  const showMonthlyAverage = frequency !== "monthly";
 
   function handleTypeChange(next: EntryType) {
     if (next === type) return;
@@ -46,9 +52,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsedAmount = Number(amount.replace(/[\u0020\u00a0\u202f]/g, "").replace(",", "."));
-    const roundedAmount = Math.round(parsedAmount * 100) / 100;
-    if (!Number.isFinite(roundedAmount) || roundedAmount <= 0) {
+    if (!validAmount) {
       setError("amount");
       amountInput.current?.focus();
       return;
@@ -80,7 +84,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
                 onChange={() => handleTypeChange(option)}
                 className="peer sr-only"
               />
-              <span className="grid min-h-10 place-items-center rounded-lg px-1 text-sm font-medium text-budget-muted hover:text-budget-ink peer-checked:bg-budget-surface peer-checked:font-semibold peer-checked:text-budget-ink peer-checked:shadow-xs peer-focus-visible:outline-2 peer-focus-visible:outline-budget-accent">
+              <span className="grid min-h-11 place-items-center rounded-lg px-1 text-sm font-medium text-budget-muted hover:text-budget-ink peer-checked:bg-budget-surface peer-checked:font-semibold peer-checked:text-budget-ink peer-checked:shadow-xs peer-focus-visible:outline-2 peer-focus-visible:outline-budget-accent">
                 {TYPE_LABELS[option]}
               </span>
             </label>
@@ -116,6 +120,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
             id={`${formId}-frequency`}
             name="frequency"
             value={frequency}
+            aria-describedby={showMonthlyAverage ? frequencyHintId : undefined}
             onChange={(event) => setFrequency(event.target.value as Frequency)}
             className={fieldClass}
           >
@@ -124,6 +129,14 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
             ))}
           </select>
         </div>
+
+        {showMonthlyAverage && (
+          <p id={frequencyHintId} className="wrap-anywhere rounded-lg bg-budget-subtle px-3 py-2 text-sm text-budget-muted sm:col-span-2">
+            {validAmount
+              ? <>Dans le mois type, cela représente <strong className="font-semibold text-budget-ink">{formatCurrency(monthlyAverageAmount({ amount: roundedAmount, frequency }))} par mois</strong>.</>
+              : "Le montant sera réparti sur 12 mois dans le mois type."}
+          </p>
+        )}
 
         <div className="min-w-0 space-y-1.5 text-sm font-medium sm:col-span-2">
           <label htmlFor={`${formId}-category`} className="block">Catégorie</label>

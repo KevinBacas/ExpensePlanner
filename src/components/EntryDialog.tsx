@@ -35,6 +35,12 @@ export function EntryDialog({ entry, initialType, onSave, onRemove, onClose }: E
     <dialog
       ref={dialog}
       aria-labelledby="entry-dialog-title"
+      onCancel={(event) => {
+        if (confirming) {
+          event.preventDefault();
+          setConfirming(false);
+        }
+      }}
       onClose={() => {
         if (!dialog.current?.open) onClose(fallbackFocus.current);
       }}
@@ -54,7 +60,7 @@ export function EntryDialog({ entry, initialType, onSave, onRemove, onClose }: E
         </button>
       </div>
 
-      {confirming && entry ? (
+      {confirming && entry && (
         <div>
           <p className="wrap-anywhere text-sm text-budget-muted">
             « {entry.label || entry.category} » sera retirée de ton budget.
@@ -80,7 +86,8 @@ export function EntryDialog({ entry, initialType, onSave, onRemove, onClose }: E
             </button>
           </div>
         </div>
-      ) : (
+      )}
+      <div hidden={confirming}>
         <EntryForm
           entry={entry}
           initialType={initialType}
@@ -91,7 +98,7 @@ export function EntryDialog({ entry, initialType, onSave, onRemove, onClose }: E
           onCancel={() => dialog.current?.close()}
           onRequestRemove={entry ? () => setConfirming(true) : undefined}
         />
-      )}
+      </div>
     </dialog>
   );
 }
