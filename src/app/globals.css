@@ -1,26 +1,62 @@
 @import "tailwindcss";
+@source not "../../.agents";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  color-scheme: light;
+  --budget-canvas: #f6f7f3;
+  --budget-surface: #fff;
+  --budget-subtle: #edf0ea;
+  --budget-ink: #1d2b24;
+  --budget-muted: #52635a;
+  --budget-line: #dce2da;
+  --budget-accent: #205747;
+  --budget-accent-hover: #174437;
+  --budget-on-accent: #fff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+    --budget-canvas: #131b17;
+    --budget-surface: #1b2620;
+    --budget-subtle: #23322a;
+    --budget-ink: #edf4ed;
+    --budget-muted: #b6c8bc;
+    --budget-line: #384b40;
+    --budget-accent: #a8e3cc;
+    --budget-accent-hover: #c4f2dc;
+    --budget-on-accent: #15362b;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+@theme inline {
+  --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --color-budget-canvas: var(--budget-canvas);
+  --color-budget-surface: var(--budget-surface);
+  --color-budget-subtle: var(--budget-subtle);
+  --color-budget-ink: var(--budget-ink);
+  --color-budget-muted: var(--budget-muted);
+  --color-budget-line: var(--budget-line);
+  --color-budget-accent: var(--budget-accent);
+  --color-budget-accent-hover: var(--budget-accent-hover);
+  --color-budget-on-accent: var(--budget-on-accent);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--budget-accent);
+    outline-offset: 3px;
+  }
+
+  button {
+    touch-action: manipulation;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
+
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
 }

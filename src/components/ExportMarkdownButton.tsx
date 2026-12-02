@@ -1,6 +1,7 @@
 "use client";
 
 import { buildBudgetMarkdown, type MarkdownView } from "@/lib/markdown";
+import { BudgetIcon } from "./BudgetIcon";
 import type { Entry, Summary } from "@/lib/types";
 
 interface ExportMarkdownButtonProps {
@@ -36,9 +37,11 @@ export function ExportMarkdownButton({
     <button
       type="button"
       onClick={handleExport}
-      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+      aria-label="Exporter en Markdown"
+      className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-budget-muted hover:bg-budget-subtle hover:text-budget-ink sm:px-3"
     >
-      Exporter en Markdown
+      <BudgetIcon name="download" className="size-4" />
+      Exporter
     </button>
   );
 }

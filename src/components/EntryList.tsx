@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useState } from "react";
-import { annualAmount, formatCurrency, monthlyAverageAmount } from "@/lib/format";
-import { FREQUENCY_LABELS, TYPE_PLURAL_LABELS } from "@/lib/constants";
-import type { Entry, EntryInput, EntryType } from "@/lib/types";
-import { EntryForm } from "./EntryForm";
+import { useRef, useState } from "react";
+import { BudgetIcon } from "./BudgetIcon";
+import { EntryDialog } from "./EntryDialog";
+import { TYPE_LABELS, TYPE_PLURAL_LABELS } from "@/lib/constants";
+import { formatCurrency, monthlyAverageAmount } from "@/lib/format";
+import type { Entry, EntryInput, EntryType, Frequency } from "@/lib/types";
 
 interface EntryListProps {
   entries: Entry[];
@@ -13,155 +14,154 @@ interface EntryListProps {
   onRemove: (id: string) => void;
 }
 
-const SECTION_ORDER: EntryType[] = ["income", "expense", "saving"];
+type Filter = "all" | EntryType;
 
-const ACCENTS: Record<EntryType, string> = {
-  income: "text-emerald-600 dark:text-emerald-400",
-  expense: "text-rose-600 dark:text-rose-400",
-  saving: "text-sky-600 dark:text-sky-400",
+const FILTERS: Filter[] = ["all", "income", "expense", "saving"];
+
+const ENTRY_STYLES: Record<EntryType, { icon: string; sign: string }> = {
+  income: { icon: "bg-[#e2f4eb] text-[#21624a]", sign: "+" },
+  expense: { icon: "bg-[#faebe4] text-[#8a4931]", sign: "−" },
+  saving: { icon: "bg-[#f0eafa] text-[#624b8c]", sign: "−" },
 };
 
-const SIGNS: Record<EntryType, string> = {
-  income: "+",
-  expense: "−",
-  saving: "→",
+const ORIGINAL_AMOUNT_PERIOD: Record<Exclude<Frequency, "monthly">, string> = {
+  annual: "par an",
+  "one-time": "en une fois",
 };
 
 export function EntryList({ entries, onAdd, onUpdate, onRemove }: EntryListProps) {
-  const [addingType, setAddingType] = useState<EntryType | null>(null);
-  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [active, setActive] = useState<Entry | "new" | null>(null);
+  const [status, setStatus] = useState("");
+  const addButton = useRef<HTMLButtonElement>(null);
+  const visible = entries.filter((entry) => filter === "all" || entry.type === filter);
+  const hasEntries = entries.length > 0;
 
-  function handleAdd(type: EntryType, data: EntryInput) {
-    onAdd(data);
-    setAddingType(null);
+  function saveEntry(data: EntryInput) {
+    if (active === "new") {
+      onAdd(data);
+      setStatus("Entrée ajoutée.");
+    } else if (active) {
+      onUpdate(active.id, data);
+      setStatus("Entrée modifiée.");
+    }
+    if (filter !== "all" && filter !== data.type) {
+      setFilter(data.type);
+      return false;
+    }
+    // Saving the first entry moves the add button to the section header.
+    return hasEntries;
   }
 
-  function handleUpdate(id: string, data: EntryInput) {
-    onUpdate(id, data);
-    setEditingEntryId(null);
-  }
+  const addEntryButton = (
+    <button
+      ref={addButton}
+      type="button"
+      onClick={() => setActive("new")}
+      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover"
+    >
+      <BudgetIcon name="plus" className="size-4" />
+      Ajouter une entrée
+    </button>
+  );
 
   return (
-    <div className="space-y-6">
-      {SECTION_ORDER.map((type) => {
-        const items = entries
-          .filter((e) => e.type === type)
-          .sort((a, b) => a.createdAt - b.createdAt);
-        return (
-          <section key={type} aria-labelledby={`${type}-heading`}>
-            <h3
-              id={`${type}-heading`}
-              className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
-            >
-              {TYPE_PLURAL_LABELS[type]}
-            </h3>
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-              {items.map((entry) => {
-                const monthly = monthlyAverageAmount(entry);
-                const annual = annualAmount(entry);
-                const isRecurring = entry.frequency === "monthly";
-                return (
-                  <Fragment key={entry.id}>
-                    <li className="flex items-center gap-3 px-4 py-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-medium text-slate-900 dark:text-slate-100">
-                            {entry.label || entry.category}
-                          </span>
-                          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                            {FREQUENCY_LABELS[entry.frequency]}
-                          </span>
-                        </div>
-                        <div className="text-sm text-slate-500 dark:text-slate-400">
-                          {entry.category}
-                          {!isRecurring && (
-                            <> · {formatCurrency(monthly)}/mois lissé</>
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className={`font-semibold tabular-nums ${ACCENTS[type]}`}>
-                          {SIGNS[type]} {formatCurrency(entry.amount)}
-                          {isRecurring && (
-                            <span className="text-xs font-normal text-slate-400">
-                              {" "}
-                              /mois
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs tabular-nums text-slate-400 dark:text-slate-500">
-                          {formatCurrency(annual)}/an
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        aria-label={`Modifier ${entry.label || entry.category}`}
-                        onClick={() => {
-                          setAddingType(null);
-                          setEditingEntryId(entry.id);
-                        }}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-sky-50 hover:text-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:hover:bg-sky-950/40 dark:hover:text-sky-400"
-                      >
-                        <span aria-hidden="true">✎</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Supprimer ${entry.label || entry.category}`}
-                        onClick={() => onRemove(entry.id)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-                      >
-                        <span aria-hidden="true">✕</span>
-                      </button>
-                    </li>
-                    {editingEntryId === entry.id && (
-                      <li className="bg-slate-50 p-4 dark:bg-slate-950/40">
-                        <EntryForm
-                          entry={entry}
-                          onSubmit={(data) => handleUpdate(entry.id, data)}
-                          onCancel={() => setEditingEntryId(null)}
-                        />
-                      </li>
-                    )}
-                  </Fragment>
-                );
-              })}
-              {items.length === 0 && (
-                <li className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
-                  Aucune entrée dans cette section.
-                </li>
-              )}
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingEntryId(null);
-                    setAddingType(type);
-                  }}
-                  className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-slate-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-6 w-6 items-center justify-center rounded-full border border-current text-lg font-normal leading-none"
+    <section aria-labelledby="entry-heading">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="entry-heading" className="text-2xl font-semibold tracking-[-0.04em]">Entrées du budget</h2>
+        {hasEntries && addEntryButton}
+      </div>
+
+      <div className="overflow-hidden rounded-[1.25rem] border border-budget-line bg-budget-surface">
+        {hasEntries && (
+          <div role="group" aria-label="Filtrer les entrées" className="flex gap-0.5 overflow-x-auto border-b border-budget-line p-2 sm:gap-2 sm:px-5">
+            {FILTERS.map((type) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={filter === type}
+                onClick={() => setFilter(type)}
+                className="min-h-11 flex-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap text-budget-muted hover:bg-budget-subtle hover:text-budget-ink focus-visible:-outline-offset-2 aria-pressed:bg-budget-subtle aria-pressed:font-semibold aria-pressed:text-budget-ink sm:flex-none sm:px-3 sm:text-sm"
+              >
+                {type === "all" ? "Toutes" : TYPE_PLURAL_LABELS[type]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {visible.length > 0 ? (
+          <ul className="divide-y divide-budget-line">
+            {visible.map((entry) => {
+              const { icon, sign } = ENTRY_STYLES[entry.type];
+              const name = entry.label || entry.category;
+              const hasSeparateCategory = entry.label && entry.label !== entry.category;
+              return (
+                <li key={entry.id} className="[content-visibility:auto] [contain-intrinsic-block-size:auto_68px]">
+                  <button
+                    type="button"
+                    onClick={() => setActive(entry)}
+                    className="grid min-h-17 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2.5 text-left hover:bg-budget-subtle focus-visible:-outline-offset-2 min-[28rem]:grid-cols-[auto_minmax(0,1fr)_fit-content(45%)_auto] sm:gap-x-4 sm:px-5"
                   >
-                    +
-                  </span>
-                  Ajouter {TYPE_PLURAL_LABELS[type].toLowerCase().replace(/s$/, "")}
-                </button>
-              </li>
-            </ul>
-            {addingType === type && (
-              <div className="mt-3">
-                <EntryForm
-                  key={`add-${type}`}
-                  initialType={type}
-                  onSubmit={(data) => handleAdd(type, data)}
-                  onCancel={() => setAddingType(null)}
-                />
-              </div>
-            )}
-          </section>
-        );
-      })}
-    </div>
+                    <span className={`col-start-1 row-span-2 row-start-1 grid size-8 place-items-center self-start rounded-lg min-[28rem]:row-span-1 min-[28rem]:self-center sm:size-10 sm:rounded-xl ${icon}`}>
+                      <BudgetIcon name={entry.type} className="size-4 sm:size-5" />
+                    </span>
+                    <span className="col-start-2 row-start-1 min-w-0">
+                      <span className="block wrap-anywhere text-sm font-semibold sm:text-base">
+                        <span className="sr-only">Modifier </span>{name}
+                      </span>
+                      <span className="mt-0.5 block wrap-anywhere text-xs text-budget-muted">
+                        {hasSeparateCategory && <span className="sr-only">{TYPE_LABELS[entry.type]}, </span>}
+                        {hasSeparateCategory ? entry.category : TYPE_LABELS[entry.type]}
+                      </span>
+                    </span>
+                    <span className="col-start-2 row-start-2 min-w-0 tabular-nums min-[28rem]:col-start-3 min-[28rem]:row-start-1 min-[28rem]:text-right">
+                      <span className="block text-sm font-semibold sm:text-base">
+                        <span className="inline-block max-w-full wrap-anywhere">{sign}&nbsp;{formatCurrency(monthlyAverageAmount(entry))}</span>{" "}
+                        <span aria-hidden="true" className="inline-block text-xs font-normal text-budget-muted">/ mois</span>
+                        <span className="sr-only">{entry.frequency === "monthly" ? "par mois" : "par mois en moyenne"}</span>
+                      </span>
+                      {entry.frequency !== "monthly" && (
+                        <span className="mt-0.5 block text-xs text-budget-muted">
+                          <span className="inline-block max-w-full wrap-anywhere">{formatCurrency(entry.amount)}</span>{" "}
+                          <span className="inline-block">{ORIGINAL_AMOUNT_PERIOD[entry.frequency]}</span>
+                        </span>
+                      )}
+                    </span>
+                    <BudgetIcon name="edit" className="col-start-3 row-span-2 row-start-1 size-3.5 text-budget-muted min-[28rem]:col-start-4 min-[28rem]:row-span-1 sm:size-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : hasEntries ? (
+          <p className="px-5 py-9 text-center text-sm text-budget-muted">Aucune entrée de ce type.</p>
+        ) : (
+          <div className="px-5 py-9 text-center sm:py-11">
+            <p className="font-semibold">Ton budget est vide</p>
+            <p className="mt-1 mb-4 text-sm text-budget-muted">Commence par un revenu, une dépense ou une épargne.</p>
+            {addEntryButton}
+          </div>
+        )}
+      </div>
+
+      <p role="status" className="sr-only">{status}</p>
+      {active !== null && (
+        <EntryDialog
+          entry={active === "new" ? undefined : active}
+          initialType={filter === "all" ? "expense" : filter}
+          onSave={saveEntry}
+          onRemove={() => {
+            if (active === "new") return;
+            onRemove(active.id);
+            if (entries.length === 1) setFilter("all");
+            setStatus("Entrée supprimée.");
+          }}
+          onClose={(restoreAddFocus) => {
+            setActive(null);
+            if (restoreAddFocus) addButton.current?.focus();
+          }}
+        />
+      )}
+    </section>
   );
 }
