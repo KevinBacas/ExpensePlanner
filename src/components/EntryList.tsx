@@ -100,38 +100,34 @@ export function EntryList({ entries, onAdd, onUpdate, onRemove }: EntryListProps
                   <button
                     type="button"
                     onClick={() => setActive(entry)}
-                    className="grid min-h-17 w-full grid-cols-[minmax(0,1fr)_fit-content(55%)] items-center gap-2 px-3 py-2.5 text-left hover:bg-budget-subtle focus-visible:-outline-offset-2 sm:gap-4 sm:px-5"
+                    className="grid min-h-17 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2.5 text-left hover:bg-budget-subtle focus-visible:-outline-offset-2 min-[28rem]:grid-cols-[auto_minmax(0,1fr)_fit-content(45%)_auto] sm:gap-x-4 sm:px-5"
                   >
-                    <span className="flex min-w-0 items-center gap-2 sm:gap-4">
-                      <span className={`grid size-8 shrink-0 place-items-center rounded-lg sm:size-10 sm:rounded-xl ${icon}`}>
-                        <BudgetIcon name={entry.type} className="size-4 sm:size-5" />
+                    <span className={`col-start-1 row-span-2 row-start-1 grid size-8 place-items-center self-start rounded-lg min-[28rem]:row-span-1 min-[28rem]:self-center sm:size-10 sm:rounded-xl ${icon}`}>
+                      <BudgetIcon name={entry.type} className="size-4 sm:size-5" />
+                    </span>
+                    <span className="col-start-2 row-start-1 min-w-0">
+                      <span className="block wrap-anywhere text-sm font-semibold sm:text-base">
+                        <span className="sr-only">Modifier </span>{name}
                       </span>
-                      <span className="min-w-0">
-                        <span className="line-clamp-2 wrap-anywhere text-sm font-semibold sm:text-base">
-                          <span className="sr-only">Modifier </span>{name}
-                        </span>
-                        <span className="mt-0.5 line-clamp-2 wrap-anywhere text-xs text-budget-muted">
-                          {hasSeparateCategory && <span className="sr-only">{TYPE_LABELS[entry.type]}, </span>}
-                          {hasSeparateCategory ? entry.category : TYPE_LABELS[entry.type]}
-                        </span>
+                      <span className="mt-0.5 block wrap-anywhere text-xs text-budget-muted">
+                        {hasSeparateCategory && <span className="sr-only">{TYPE_LABELS[entry.type]}, </span>}
+                        {hasSeparateCategory ? entry.category : TYPE_LABELS[entry.type]}
                       </span>
                     </span>
-                    <span className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-4">
-                      <span className="min-w-0 text-right tabular-nums">
-                        <span className="block text-sm font-semibold sm:text-base">
-                          <span className="inline-block max-w-full wrap-anywhere">{sign}&nbsp;{formatCurrency(monthlyAverageAmount(entry))}</span>{" "}
-                          <span aria-hidden="true" className="inline-block text-xs font-normal text-budget-muted">/ mois</span>
-                          <span className="sr-only">{entry.frequency === "monthly" ? "par mois" : "par mois en moyenne"}</span>
-                        </span>
-                        {entry.frequency !== "monthly" && (
-                          <span className="mt-0.5 block text-xs text-budget-muted">
-                            <span className="inline-block max-w-full wrap-anywhere">{formatCurrency(entry.amount)}</span>{" "}
-                            <span className="inline-block">{ORIGINAL_AMOUNT_PERIOD[entry.frequency]}</span>
-                          </span>
-                        )}
+                    <span className="col-start-2 row-start-2 min-w-0 tabular-nums min-[28rem]:col-start-3 min-[28rem]:row-start-1 min-[28rem]:text-right">
+                      <span className="block text-sm font-semibold sm:text-base">
+                        <span className="inline-block max-w-full wrap-anywhere">{sign}&nbsp;{formatCurrency(monthlyAverageAmount(entry))}</span>{" "}
+                        <span aria-hidden="true" className="inline-block text-xs font-normal text-budget-muted">/ mois</span>
+                        <span className="sr-only">{entry.frequency === "monthly" ? "par mois" : "par mois en moyenne"}</span>
                       </span>
-                      <BudgetIcon name="edit" className="size-3.5 shrink-0 text-budget-muted sm:size-4" />
+                      {entry.frequency !== "monthly" && (
+                        <span className="mt-0.5 block text-xs text-budget-muted">
+                          <span className="inline-block max-w-full wrap-anywhere">{formatCurrency(entry.amount)}</span>{" "}
+                          <span className="inline-block">{ORIGINAL_AMOUNT_PERIOD[entry.frequency]}</span>
+                        </span>
+                      )}
                     </span>
+                    <BudgetIcon name="edit" className="col-start-3 row-span-2 row-start-1 size-3.5 text-budget-muted min-[28rem]:col-start-4 min-[28rem]:row-span-1 sm:size-4" />
                   </button>
                 </li>
               );
