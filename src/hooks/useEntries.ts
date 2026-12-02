@@ -9,13 +9,13 @@ import {
   subscribe,
   updateEntryInStore,
 } from "@/lib/store";
-import { annualAmount, monthlyAverageAmount } from "@/lib/format";
+import { annualAmount } from "@/lib/format";
+import { buildBudgetSummaries } from "@/lib/summary";
 import type {
   CategoryTotal,
   Entry,
   EntryInput,
   EntryType,
-  Summary,
 } from "@/lib/types";
 
 export type NewEntry = EntryInput;
@@ -25,22 +25,6 @@ function createId(): string {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function buildSummary(
-  entries: Entry[],
-  amountOf: (entry: Entry) => number,
-): Summary {
-  let income = 0;
-  let expense = 0;
-  let saving = 0;
-  for (const entry of entries) {
-    const value = amountOf(entry);
-    if (entry.type === "income") income += value;
-    else if (entry.type === "expense") expense += value;
-    else saving += value;
-  }
-  return { income, expense, saving, remaining: income - expense - saving };
 }
 
 function buildCategoryTotals(
@@ -88,15 +72,7 @@ export function useEntries() {
     updateEntryInStore(id, data);
   }, []);
 
-  const monthlySummary = useMemo(
-    () => buildSummary(entries, monthlyAverageAmount),
-    [entries],
-  );
-
-  const annualSummary = useMemo(
-    () => buildSummary(entries, annualAmount),
-    [entries],
-  );
+  const { monthlySummary, annualSummary } = useMemo(() => buildBudgetSummaries(entries), [entries]);
 
   const annualCategoryTotals = useMemo(
     () => ({
