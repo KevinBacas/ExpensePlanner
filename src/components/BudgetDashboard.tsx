@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { BudgetBackupActions } from "@/components/BudgetBackupActions";
 import { BudgetIcon } from "@/components/BudgetIcon";
 import { CategoryBreakdown } from "@/components/CategoryBreakdown";
 import { EntryList } from "@/components/EntryList";
@@ -13,7 +14,7 @@ export function BudgetDashboard() {
   const [view, setView] = useState<View>("month");
   const monthButton = useRef<HTMLButtonElement>(null);
   const {
-    loaded, entries, addEntry, removeEntry, updateEntry,
+    loaded, entries, addEntry, removeEntry, updateEntry, restoreEntries, persistenceFailed,
     monthlySummary, annualSummary, annualCategoryTotals,
   } = useEntries();
   const isMonthly = view === "month";
@@ -55,6 +56,7 @@ export function BudgetDashboard() {
 
         {loaded ? (
           <div className="space-y-8 sm:space-y-10">
+            <BudgetBackupActions entries={entries} onRestore={restoreEntries} persistenceFailed={persistenceFailed} />
             <SummaryCards summary={isMonthly ? monthlySummary : annualSummary} isMonthly={isMonthly} />
             {isMonthly ? (
               <EntryList entries={entries} onAdd={addEntry} onUpdate={updateEntry} onRemove={removeEntry} />

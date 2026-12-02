@@ -5,7 +5,9 @@ import {
   addEntryToStore,
   getServerSnapshot,
   getSnapshot,
+  hasPersistenceFailed,
   removeEntryFromStore,
+  restoreEntriesInStore,
   subscribe,
   updateEntryInStore,
 } from "@/lib/store";
@@ -56,6 +58,8 @@ export function useEntries() {
     () => false,
   );
 
+  const persistenceFailed = useSyncExternalStore(subscribe, hasPersistenceFailed, () => false);
+
   const addEntry = useCallback((data: NewEntry) => {
     addEntryToStore({
       id: createId(),
@@ -89,6 +93,8 @@ export function useEntries() {
     addEntry,
     removeEntry,
     updateEntry,
+    restoreEntries: restoreEntriesInStore,
+    persistenceFailed,
     monthlySummary,
     annualSummary,
     annualCategoryTotals,

@@ -1,6 +1,7 @@
 "use client";
 
 import { buildBudgetMarkdown, type MarkdownView } from "@/lib/markdown";
+import { downloadTextFile } from "@/lib/download";
 import { BudgetIcon } from "./BudgetIcon";
 import type { Entry, Summary } from "@/lib/types";
 
@@ -24,13 +25,11 @@ export function ExportMarkdownButton({
       monthlySummary,
       annualSummary,
     });
-    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `budget-${view === "month" ? "mensuel" : "annuel"}.md`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    downloadTextFile(
+      markdown,
+      "text/markdown;charset=utf-8",
+      `budget-${view === "month" ? "mensuel" : "annuel"}.md`,
+    );
   }
 
   return (

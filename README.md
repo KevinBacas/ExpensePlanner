@@ -22,6 +22,9 @@ catégorie.
 - **Vue « Année »** avec le **reste annuel** et le détail des totaux par catégorie.
 - **Export Markdown** avec les deux résumés, les montants annuels par entrée et les totaux
   annuels par catégorie.
+- **Sauvegarde JSON** pour télécharger le budget complet et le restaurer dans
+  un autre navigateur. Si un budget existe déjà, l'app propose de le télécharger
+  avant de demander confirmation pour le remplacer.
 - **Persistance locale** : tout est stocké dans le `localStorage` de ton
   navigateur. Aucune donnée n'est envoyée sur un serveur.
 
