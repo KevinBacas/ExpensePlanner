@@ -27,7 +27,7 @@ export function BudgetDashboard() {
       <header className="border-b border-budget-line bg-budget-surface">
         <div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-3 px-5 sm:px-8">
           <div className="flex items-center gap-2 text-sm font-semibold tracking-tight sm:gap-2.5 sm:text-base">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#205747] text-[#def4e9]">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-budget-accent text-budget-on-accent">
               <BudgetIcon name="wallet" className="size-5" />
             </span>
             <span translate="no">Expense Planner</span>

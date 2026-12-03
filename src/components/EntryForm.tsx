@@ -20,7 +20,7 @@ interface EntryFormProps {
 const TYPE_ORDER: EntryType[] = ["income", "expense", "saving"];
 const FREQUENCY_ORDER: Frequency[] = ["monthly", "annual", "one-time"];
 const CUSTOM_CATEGORY = "__custom__";
-const fieldClass = "min-h-11 w-full rounded-lg border border-budget-line bg-budget-surface px-3 text-base font-normal text-budget-ink placeholder:text-budget-muted aria-invalid:border-rose-600";
+const fieldClass = "min-h-11 w-full rounded-lg border border-budget-control bg-budget-surface px-3 text-base font-normal text-budget-ink placeholder:text-budget-muted aria-invalid:border-budget-danger";
 
 export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRemove }: EntryFormProps) {
   const entryType = entry?.type ?? initialType;
@@ -111,7 +111,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
             aria-describedby={error === "amount" ? errorId : undefined}
             className={fieldClass}
           />
-          {error === "amount" && <span id={errorId} role="alert" className="block text-rose-700 dark:text-rose-300">Saisis un montant d’au moins 0,01 €.</span>}
+          {error === "amount" && <span id={errorId} role="alert" className="block text-budget-danger">Saisis un montant d’au moins 0,01 €.</span>}
         </div>
 
         <div className="min-w-0 space-y-1.5 text-sm font-medium">
@@ -173,7 +173,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
               aria-describedby={error === "category" ? errorId : undefined}
               className={fieldClass}
             />
-            {error === "category" && <span id={errorId} role="alert" className="block text-rose-700 dark:text-rose-300">Indique le nom de la catégorie.</span>}
+            {error === "category" && <span id={errorId} role="alert" className="block text-budget-danger">Indique le nom de la catégorie.</span>}
           </div>
         )}
 
@@ -185,7 +185,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-budget-line pt-4">
         {onRequestRemove && (
-          <button type="button" onClick={onRequestRemove} className="min-h-11 rounded-lg px-2 text-sm font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">
+          <button type="button" onClick={onRequestRemove} className="min-h-11 rounded-lg px-2 text-sm font-medium text-budget-danger hover:bg-budget-alert">
             Supprimer
           </button>
         )}

@@ -23,7 +23,7 @@ export function ViewTabs({ view, onChange, monthButton }: ViewTabsProps) {
           type="button"
           aria-pressed={view === id}
           onClick={() => onChange(id)}
-          className="min-h-11 rounded-lg px-4 text-sm font-semibold text-budget-muted hover:text-budget-ink aria-pressed:bg-budget-surface aria-pressed:text-budget-ink aria-pressed:shadow-xs"
+          className="min-h-11 rounded-lg px-4 text-sm font-semibold text-budget-muted hover:text-budget-ink aria-pressed:bg-budget-accent aria-pressed:text-budget-on-accent aria-pressed:shadow-xs"
         >
           {label}
         </button>

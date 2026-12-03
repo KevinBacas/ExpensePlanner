@@ -13,7 +13,7 @@ interface BudgetBackupActionsProps {
 }
 
 const actionClass = "min-h-11 rounded-lg px-3 text-sm font-medium text-budget-muted hover:bg-budget-subtle hover:text-budget-ink";
-const errorClass = "text-sm text-rose-700 dark:text-rose-300";
+const errorClass = "text-sm text-budget-danger";
 
 export function BudgetBackupActions({ entries, onRestore, persistenceFailed }: BudgetBackupActionsProps) {
   const fileInput = useRef<HTMLInputElement>(null);

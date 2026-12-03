@@ -10,9 +10,9 @@ interface CategoryBreakdownProps {
 
 const SECTION_ORDER: EntryType[] = ["income", "expense", "saving"];
 const BAR_COLORS: Record<EntryType, string> = {
-  income: "bg-[#548d75] dark:bg-[#a8e3cc]",
-  expense: "bg-[#ba7458] dark:bg-[#f5bb9e]",
-  saving: "bg-[#8976b4] dark:bg-[#dcd0fa]",
+  income: "bg-budget-income",
+  expense: "bg-budget-expense",
+  saving: "bg-budget-saving",
 };
 
 export function CategoryBreakdown({ totals, onShowMonth }: CategoryBreakdownProps) {

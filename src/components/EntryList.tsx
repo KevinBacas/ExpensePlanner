@@ -19,9 +19,9 @@ type Filter = "all" | EntryType;
 const FILTERS: Filter[] = ["all", "income", "expense", "saving"];
 
 const ENTRY_STYLES: Record<EntryType, { icon: string; sign: string }> = {
-  income: { icon: "bg-[#e2f4eb] text-[#21624a]", sign: "+" },
-  expense: { icon: "bg-[#faebe4] text-[#8a4931]", sign: "−" },
-  saving: { icon: "bg-[#f0eafa] text-[#624b8c]", sign: "−" },
+  income: { icon: "bg-budget-positive text-budget-income", sign: "+" },
+  expense: { icon: "bg-budget-expense-tint text-budget-expense", sign: "−" },
+  saving: { icon: "bg-budget-saving-tint text-budget-saving", sign: "−" },
 };
 
 const ORIGINAL_AMOUNT_PERIOD: Record<Exclude<Frequency, "monthly">, string> = {

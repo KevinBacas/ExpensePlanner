@@ -3,29 +3,51 @@
 
 :root {
   color-scheme: light;
-  --budget-canvas: #f6f7f3;
-  --budget-surface: #fff;
-  --budget-subtle: #edf0ea;
-  --budget-ink: #1d2b24;
-  --budget-muted: #52635a;
-  --budget-line: #dce2da;
-  --budget-accent: #205747;
-  --budget-accent-hover: #174437;
-  --budget-on-accent: #fff;
+  --budget-canvas: #f3f4ec;
+  --budget-surface: #fffef8;
+  --budget-subtle: #e9eee5;
+  --budget-ink: #202b25;
+  --budget-muted: #54635a;
+  --budget-line: #d5ded1;
+  --budget-control: #78877b;
+  --budget-accent: #254e40;
+  --budget-accent-hover: #1d4034;
+  --budget-on-accent: #ffffff;
+  --budget-income: #38673c;
+  --budget-expense: #94513a;
+  --budget-saving: #325e68;
+  --budget-positive: #e3eedf;
+  --budget-expense-tint: #f4e8dd;
+  --budget-saving-tint: #e1ecee;
+  --budget-alert: #f5e5dc;
+  --budget-danger: #8a3b31;
+  --budget-danger-hover: #702b25;
+  --budget-on-danger: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --budget-canvas: #131b17;
-    --budget-surface: #1b2620;
-    --budget-subtle: #23322a;
-    --budget-ink: #edf4ed;
-    --budget-muted: #b6c8bc;
-    --budget-line: #384b40;
-    --budget-accent: #a8e3cc;
-    --budget-accent-hover: #c4f2dc;
-    --budget-on-accent: #15362b;
+    --budget-canvas: #151d18;
+    --budget-surface: #202b23;
+    --budget-subtle: #2a382e;
+    --budget-ink: #f0f3ea;
+    --budget-muted: #bbc7bc;
+    --budget-line: #3b4d40;
+    --budget-control: #7a8f80;
+    --budget-accent: #a9cdb7;
+    --budget-accent-hover: #bdddc8;
+    --budget-on-accent: #17271e;
+    --budget-income: #afd392;
+    --budget-expense: #f0ab91;
+    --budget-saving: #9ac9d0;
+    --budget-positive: #2b3f31;
+    --budget-expense-tint: #3e3028;
+    --budget-saving-tint: #24383a;
+    --budget-alert: #442b23;
+    --budget-danger: #f4a799;
+    --budget-danger-hover: #ffbcaf;
+    --budget-on-danger: #2c1714;
   }
 }
 
@@ -37,9 +59,20 @@
   --color-budget-ink: var(--budget-ink);
   --color-budget-muted: var(--budget-muted);
   --color-budget-line: var(--budget-line);
+  --color-budget-control: var(--budget-control);
   --color-budget-accent: var(--budget-accent);
   --color-budget-accent-hover: var(--budget-accent-hover);
   --color-budget-on-accent: var(--budget-on-accent);
+  --color-budget-income: var(--budget-income);
+  --color-budget-expense: var(--budget-expense);
+  --color-budget-saving: var(--budget-saving);
+  --color-budget-positive: var(--budget-positive);
+  --color-budget-expense-tint: var(--budget-expense-tint);
+  --color-budget-saving-tint: var(--budget-saving-tint);
+  --color-budget-alert: var(--budget-alert);
+  --color-budget-danger: var(--budget-danger);
+  --color-budget-danger-hover: var(--budget-danger-hover);
+  --color-budget-on-danger: var(--budget-on-danger);
 }
 
 @layer base {

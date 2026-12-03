@@ -80,7 +80,7 @@ export function EntryDialog({ entry, initialType, onSave, onRemove, onClose }: E
                 onRemove();
                 dialog.current?.close();
               }}
-              className="min-h-11 rounded-lg bg-rose-700 px-4 text-sm font-semibold text-white hover:bg-rose-800"
+              className="min-h-11 rounded-lg bg-budget-danger px-4 text-sm font-semibold text-budget-on-danger hover:bg-budget-danger-hover"
             >
               Supprimer l’entrée
             </button>
