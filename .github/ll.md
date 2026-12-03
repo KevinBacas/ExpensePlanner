@@ -1,8 +1,8 @@
-# Couple Expense Preview Guidelines
+# Expense Planner Guidelines
 
 ## Project Context
 
-- Build this French-language expense preview with Next.js 16 App Router, React 19, strict TypeScript, and Tailwind CSS v4.
+- Build this French-language budgeting app with Next.js 16 App Router, React 19, strict TypeScript, and Tailwind CSS v4.
 - Treat the application as client-local: persisted entries live in `localStorage`; there is no backend, database, or authentication layer.
 - Keep user-facing copy in French and code identifiers in English.
 

@@ -1,6 +1,6 @@
 {
-  "name": "couple-expense-preview",
-  "version": "0.1.0",
+  "name": "expense-planner",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

@@ -1,9 +1,12 @@
 # Expense Planner
 
-Petite application **locale** (Next.js) pour budgétiser à partir d'un **mois type** :
-tu saisis tes revenus, dépenses et épargne récurrents, chacun avec une fréquence, et
-l'app te montre à la fois un mois moyen et la **projection sur 12 mois**, catégorie par
-catégorie.
+Expense Planner est une application de budget personnel en français. Tu saisis tes
+revenus, dépenses et mises de côté avec leur fréquence. L'application calcule ton
+**mois type** et ta **projection sur 12 mois**, catégorie par catégorie. Ton budget
+est stocké dans ton navigateur.
+
+[Ouvrir Expense Planner](https://couple-expense-preview.vercel.app) ·
+[Notes de la première version stable (v1.0.0)](https://github.com/KevinBacas/ExpensePlanner/releases/tag/v1.0.0)
 
 ## Fonctionnalités
 
