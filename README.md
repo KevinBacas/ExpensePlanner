@@ -5,7 +5,7 @@ revenus, dépenses et mises de côté avec leur fréquence. L'application calcul
 **mois type** et ta **projection sur 12 mois**, catégorie par catégorie. Ton budget
 est stocké dans ton navigateur.
 
-[Ouvrir Expense Planner](https://couple-expense-preview.vercel.app) ·
+[Ouvrir Expense Planner](https://moncoin.app) ·
 [Notes de la première version stable (v1.0.0)](https://github.com/KevinBacas/ExpensePlanner/releases/tag/v1.0.0)
 
 ## Fonctionnalités
