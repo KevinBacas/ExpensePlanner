@@ -11,6 +11,7 @@ import {
   subscribe,
   updateEntryInStore,
 } from "@/lib/store";
+import { createLocalId } from "@/lib/id";
 import { annualAmount } from "@/lib/format";
 import { buildBudgetSummaries } from "@/lib/summary";
 import type {
@@ -21,13 +22,6 @@ import type {
 } from "@/lib/types";
 
 export type NewEntry = EntryInput;
-
-function createId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 function buildCategoryTotals(
   entries: Entry[],
@@ -62,7 +56,7 @@ export function useEntries() {
 
   const addEntry = useCallback((data: NewEntry) => {
     addEntryToStore({
-      id: createId(),
+      id: createLocalId(),
       createdAt: Date.now(),
       ...data,
     });
