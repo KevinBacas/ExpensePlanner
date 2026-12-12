@@ -5,6 +5,7 @@ import { getRecipientTotals } from "@/lib/christmas/settlement";
 import { createLocalId } from "@/lib/id";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasPerson, ChristmasRecipient, GiftPurchase, Participation } from "@/lib/christmas/types";
+import { ChristmasChoiceField } from "./ChristmasChoiceField";
 import { ChristmasFormDialog } from "./ChristmasFormDialog";
 import { field, fieldLabel, getPersonNames, getWriteError } from "./ui";
 
@@ -105,26 +106,26 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
           <input className={field} name="label" defaultValue={edit.purchase?.label} required />
         </label>
       )}
+      {edit.kind === "delivery" && (
+        <ChristmasChoiceField
+          name="method"
+          label="Moyen de remise"
+          options={[{ value: "envelope", label: "Enveloppe" }, { value: "transfer", label: "Virement" }]}
+          defaultValue={recipient.delivery?.method}
+          sideBySide
+        />
+      )}
       {fixedParticipant ? (
         <p className="wrap-anywhere text-sm font-medium">{names.get(fixedParticipant.personId)}</p>
       ) : (
-        <label className={fieldLabel}>
-          {edit.kind === "purchase" ? "Payé par" : edit.kind === "delivery" ? "Remis par" : "Personne"}
-          <select className={field} name="person" defaultValue={defaultPerson ?? ""} required>
-            <option value="" disabled>Choisir une personne</option>
-            {eligible.map(({ id }) => <option key={id} value={id}>{names.get(id)}</option>)}
-          </select>
-        </label>
+        <ChristmasChoiceField
+          name="person"
+          label={edit.kind === "purchase" ? "Payé par" : edit.kind === "delivery" ? "Remis par" : "Personne"}
+          options={eligible.map(({ id, name }) => ({ value: id, label: names.get(id) ?? name }))}
+          defaultValue={defaultPerson}
+        />
       )}
-      {edit.kind === "delivery" ? (
-        <label className={fieldLabel}>
-          Moyen de remise
-          <select className={field} name="method" defaultValue={recipient.delivery?.method ?? "envelope"}>
-            <option value="envelope">Enveloppe</option>
-            <option value="transfer">Virement</option>
-          </select>
-        </label>
-      ) : (
+      {edit.kind !== "delivery" && (
         <label className={fieldLabel}>
           Montant en euros
           <input className={field} name="amount" inputMode="decimal" defaultValue={amount === undefined ? "" : String(amount / 100).replace(".", ",")} required />

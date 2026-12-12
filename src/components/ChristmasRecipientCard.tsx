@@ -14,9 +14,10 @@ interface ChristmasRecipientCardProps {
   people: ChristmasPerson[];
   onUpdate: (recipient: ChristmasRecipient) => ChristmasWriteResult;
   onRemove: () => ChristmasWriteResult;
+  onAddPerson: () => void;
 }
 
-export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove }: ChristmasRecipientCardProps) {
+export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, onAddPerson }: ChristmasRecipientCardProps) {
   const headingId = useId();
   const names = getPersonNames(people);
   const name = names.get(recipient.personId);
@@ -25,6 +26,7 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove }
   const allocatedOverrun = recipient.overrunShares.reduce((sum, share) => sum + share.cents, 0);
   const unallocatedOverrun = overrunCents - allocatedOverrun;
   const delivery = recipient.delivery;
+  const canChooseDelivery = people.some(({ id }) => id !== recipient.personId);
 
   function removePurchase(purchaseId: string): string | null {
     const updated = { ...recipient, purchases: recipient.purchases.filter(({ id }) => id !== purchaseId) };
@@ -109,11 +111,15 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove }
             <p className="mt-1 text-sm text-budget-muted">
               {delivery
                 ? `${delivery.method === "envelope" ? "Enveloppe" : "Virement"} · remis par ${names.get(delivery.paidById)}`
-                : "Choisis qui remettra l’argent et par quel moyen."}
+                : canChooseDelivery ? "Choisis qui remettra l’argent et par quel moyen."
+                : "Ajoute une autre personne pour organiser la remise."}
             </p>
           </div>
-          <button type="button" className={secondaryAction} onClick={() => setDialog({ kind: "delivery" })}>
-            {delivery ? "Modifier la remise" : "Choisir la remise"}
+          <button type="button" className={secondaryAction} onClick={() => {
+            if (canChooseDelivery) setDialog({ kind: "delivery" });
+            else onAddPerson();
+          }}>
+            {delivery ? "Modifier la remise" : canChooseDelivery ? "Choisir la remise" : "Ajouter une personne"}
           </button>
         </section>
       )}

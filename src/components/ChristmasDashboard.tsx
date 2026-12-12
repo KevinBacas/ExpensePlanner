@@ -8,6 +8,7 @@ import { ChristmasBackupActions } from "./ChristmasBackupActions";
 import { ChristmasSettlement } from "./ChristmasSettlement";
 import { ChristmasRecipientCard } from "./ChristmasRecipientCard";
 import { PlannerHeader } from "./PlannerHeader";
+import { ChristmasChoiceField } from "./christmas/ChristmasChoiceField";
 import { ChristmasFormDialog } from "./christmas/ChristmasFormDialog";
 import { ChristmasPeople } from "./christmas/ChristmasPeople";
 import { field, fieldLabel, getPersonNames, getWriteError, primaryAction, secondaryAction } from "./christmas/ui";
@@ -16,6 +17,7 @@ export function ChristmasDashboard() {
   const { snapshot, saveEdition, restore } = useChristmas();
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [dialog, setDialog] = useState<"edition" | "recipient" | null>(null);
+  const [addingPerson, setAddingPerson] = useState(false);
   const currentYear = new Date().getFullYear();
   const years = snapshot.editions.map(({ year }) => year).sort((a, b) => b - a);
   const activeYear = selectedYear ?? (years.includes(currentYear) ? currentYear : years[0]);
@@ -60,15 +62,19 @@ export function ChristmasDashboard() {
           </div>
           {edition && (
             <div className="flex flex-wrap items-end gap-2">
-              <label className={fieldLabel}>
-                Édition
-                <select className={`${field} w-auto`} value={edition.year} onChange={(event) => {
-                  setDialog(null);
-                  setSelectedYear(Number(event.currentTarget.value));
-                }}>
-                  {years.map((year) => <option key={year} value={year}>Noël {year}</option>)}
-                </select>
-              </label>
+              {years.length > 1 ? (
+                <label className={fieldLabel}>
+                  Édition
+                  <select className={field} value={edition.year} onChange={(event) => {
+                    setDialog(null);
+                    setSelectedYear(Number(event.currentTarget.value));
+                  }}>
+                    {years.map((year) => <option key={year} value={year}>Noël {year}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <p className="inline-flex min-h-11 items-center pe-2 text-sm font-semibold">Noël {edition.year}</p>
+              )}
               <button type="button" className={secondaryAction} onClick={() => setDialog("edition")}>Nouvelle édition</button>
             </div>
           )}
@@ -85,7 +91,12 @@ export function ChristmasDashboard() {
         )}
         {edition && (
           <div key={edition.year} className="space-y-6">
-            <ChristmasPeople edition={edition} onUpdate={(updatedPeople) => saveEdition({ ...edition, people: updatedPeople })} />
+            <ChristmasPeople
+              edition={edition}
+              addingPerson={addingPerson}
+              onAddingPersonChange={setAddingPerson}
+              onUpdate={(updatedPeople) => saveEdition({ ...edition, people: updatedPeople })}
+            />
             <section aria-labelledby="christmas-recipients">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 id="christmas-recipients" className="text-xl font-semibold tracking-tight">Destinataires</h2>
@@ -105,6 +116,7 @@ export function ChristmasDashboard() {
                     key={recipient.personId}
                     recipient={recipient}
                     people={edition.people}
+                    onAddPerson={() => setAddingPerson(true)}
                     onUpdate={(updated) => saveEdition({
                       ...edition,
                       recipients: edition.recipients.map((item) => item.personId === updated.personId ? updated : item),
@@ -133,13 +145,11 @@ export function ChristmasDashboard() {
         )}
         {dialog === "recipient" && (
           <ChristmasFormDialog title="Ajouter un destinataire" submitLabel="Ajouter le destinataire" onClose={() => setDialog(null)} onSubmit={addRecipient}>
-            <label className={fieldLabel}>
-              Destinataire
-              <select className={field} name="recipient" defaultValue="" required>
-                <option value="" disabled>Choisir une personne</option>
-                {eligible.map(({ id }) => <option key={id} value={id}>{names.get(id)}</option>)}
-              </select>
-            </label>
+            <ChristmasChoiceField
+              name="recipient"
+              label="Destinataire"
+              options={eligible.map(({ id, name }) => ({ value: id, label: names.get(id) ?? name }))}
+            />
           </ChristmasFormDialog>
         )}
       </main>

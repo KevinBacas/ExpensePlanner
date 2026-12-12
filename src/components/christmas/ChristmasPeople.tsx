@@ -9,10 +9,12 @@ import { field, fieldLabel, getPersonNames, getWriteError, secondaryAction, text
 
 interface ChristmasPeopleProps {
   edition: ChristmasEdition;
+  addingPerson: boolean;
+  onAddingPersonChange: (adding: boolean) => void;
   onUpdate: (people: ChristmasPerson[]) => ChristmasWriteResult;
 }
 
-type PersonEdit = { kind: "add" } | { kind: "rename" | "remove"; person: ChristmasPerson };
+type PersonEdit = { kind: "rename" | "remove"; person: ChristmasPerson };
 
 function canRemovePerson(edition: ChristmasEdition, id: string): boolean {
   return edition.recipients.every((recipient) =>
@@ -24,8 +26,9 @@ function canRemovePerson(edition: ChristmasEdition, id: string): boolean {
   );
 }
 
-export function ChristmasPeople({ edition, onUpdate }: ChristmasPeopleProps) {
-  const [edit, setEdit] = useState<PersonEdit | null>(null);
+export function ChristmasPeople({ edition, addingPerson, onAddingPersonChange, onUpdate }: ChristmasPeopleProps) {
+  const [personEdit, setPersonEdit] = useState<PersonEdit | null>(null);
+  const edit = addingPerson ? { kind: "add" as const } : personEdit;
   const names = getPersonNames(edition.people);
 
   function save(form: FormData): string | null {
@@ -51,7 +54,7 @@ export function ChristmasPeople({ edition, onUpdate }: ChristmasPeopleProps) {
     <section aria-labelledby="christmas-people" className="rounded-2xl border border-budget-line bg-budget-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="christmas-people" className="text-lg font-semibold">Personnes</h2>
-        <button type="button" className={secondaryAction} onClick={() => setEdit({ kind: "add" })}>Ajouter une personne</button>
+        <button type="button" className={secondaryAction} onClick={() => onAddingPersonChange(true)}>Ajouter une personne</button>
       </div>
       {edition.people.length === 0 ? (
         <p className="mt-2 text-sm text-budget-muted">Ajoute les proches qui participent, ceux qui avancent les achats et ceux qui reçoivent un cadeau.</p>
@@ -65,9 +68,9 @@ export function ChristmasPeople({ edition, onUpdate }: ChristmasPeopleProps) {
               <li key={person.id} className="flex flex-wrap items-center justify-between gap-x-2 py-1">
                 <span className="wrap-anywhere text-sm font-medium">{names.get(person.id)}</span>
                 <div className="flex flex-wrap">
-                  <button type="button" className={textAction} aria-label={`Renommer ${names.get(person.id)}`} onClick={() => setEdit({ kind: "rename", person })}>Renommer</button>
+                  <button type="button" className={textAction} aria-label={`Renommer ${names.get(person.id)}`} onClick={() => setPersonEdit({ kind: "rename", person })}>Renommer</button>
                   {canRemovePerson(edition, person.id) && (
-                    <button type="button" className={textAction} aria-label={`Retirer ${names.get(person.id)}`} onClick={() => setEdit({ kind: "remove", person })}>Retirer</button>
+                    <button type="button" className={textAction} aria-label={`Retirer ${names.get(person.id)}`} onClick={() => setPersonEdit({ kind: "remove", person })}>Retirer</button>
                   )}
                 </div>
               </li>
@@ -80,7 +83,10 @@ export function ChristmasPeople({ edition, onUpdate }: ChristmasPeopleProps) {
           title={edit.kind === "add" ? "Ajouter une personne" : edit.kind === "rename" ? "Renommer la personne" : "Retirer la personne ?"}
           destructive={edit.kind === "remove"}
           submitLabel={edit.kind === "remove" ? "Retirer" : "Enregistrer"}
-          onClose={() => setEdit(null)}
+          onClose={() => {
+            if (addingPerson) onAddingPersonChange(false);
+            else setPersonEdit(null);
+          }}
           onSubmit={save}
         >
           {edit.kind === "remove" ? (
