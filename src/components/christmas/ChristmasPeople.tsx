@@ -22,7 +22,7 @@ function canRemovePerson(edition: ChristmasEdition, id: string): boolean {
     recipient.delivery?.paidById !== id &&
     recipient.pledges.every((pledge) => pledge.personId !== id) &&
     recipient.overrunShares.every((share) => share.personId !== id) &&
-    recipient.purchases.every((purchase) => purchase.paidById !== id),
+    recipient.purchases.every((purchase) => purchase.payments.every(({ personId }) => personId !== id)),
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { formatGiftMoney } from "@/lib/christmas/money";
-import { getRecipientTotals } from "@/lib/christmas/settlement";
+import { getPurchaseTotal, getRecipientTotals } from "@/lib/christmas/settlement";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasPerson, ChristmasRecipient } from "@/lib/christmas/types";
 import { ChristmasFormDialog } from "./christmas/ChristmasFormDialog";
@@ -92,9 +92,13 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, 
                   <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => setDialog({ kind: "purchase", purchase })}>
                     <span className="min-w-0 wrap-anywhere">
                       <span className="block font-medium">{purchase.label}</span>
-                      <span className="block text-xs text-budget-muted">Avancé par {names.get(purchase.paidById)}</span>
+                      {purchase.payments.length === 1 ? (
+                        <span className="block text-xs text-budget-muted">Avancé par {names.get(purchase.payments[0].personId)}</span>
+                      ) : purchase.payments.map(({ personId, cents }) => (
+                        <span key={personId} className="block text-xs text-budget-muted">{names.get(personId)} · {formatGiftMoney(cents)}</span>
+                      ))}
                     </span>
-                    <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(purchase.cents)}</span>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(getPurchaseTotal(purchase))}</span>
                     <span className="sr-only">Modifier l’achat</span>
                   </button>
                   <button type="button" className={textAction} aria-label={`Retirer l’achat ${purchase.label}`} onClick={() => setDialog({ kind: "remove-purchase", purchaseId: purchase.id })}>Retirer</button>

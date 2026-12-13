@@ -24,7 +24,7 @@ function edition(year = 2026): ChristmasEdition {
     recipients: [{
       personId: "lea",
       pledges: [{ personId: "papa", cents: 2000 }],
-      purchases: [{ id: "gift", label: "Livre", paidById: "papa", cents: 1500 }],
+      purchases: [{ id: "gift", label: "Livre", payments: [{ personId: "papa", cents: 1500 }] }],
       overrunShares: [],
       delivery: { method: "envelope", paidById: "papa" },
     }],
@@ -68,7 +68,7 @@ test("rejects dangling person references, duplicates and incompatible backups", 
   const before = localStorage.getItem(CHRISTMAS_STORAGE_KEY);
 
   const missingPayer = edition();
-  missingPayer.recipients[0].purchases[0].paidById = "missing";
+  missingPayer.recipients[0].purchases[0].payments[0].personId = "missing";
   const fractional = edition();
   fractional.recipients[0].pledges[0].cents = 1.5;
   const selfDelivery = edition();
@@ -91,4 +91,38 @@ test("allows a confirmed restore to recover from invalid storage", () => {
   assert.equal(writer.saveEdition(edition()), "invalid");
   assert.equal(writer.restore([edition()]), "saved");
   assert.deepEqual(writer.getSnapshot(), { status: "ready", editions: [edition()] });
+});
+
+test("loads a version 1 backup and preserves split payments in version 2", () => {
+  const legacyEdition = {
+    ...edition(),
+    recipients: [{
+      ...edition().recipients[0],
+      purchases: [{ id: "gift", label: "Livre", paidById: "papa", cents: 1500 }],
+    }],
+  };
+  const legacy = JSON.stringify({ format: "expense-planner/christmas", version: 1, editions: [legacyEdition] });
+  const localStorage = storage();
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, legacy);
+  const writer = createChristmasStore(() => localStorage);
+  const imported = writer.getSnapshot().editions[0];
+  const purchase = imported.recipients[0].purchases[0];
+  assert.deepEqual(purchase, { id: "gift", label: "Livre", payments: [{ personId: "papa", cents: 1500 }] });
+  assert.deepEqual(parseChristmasBackup(legacy), [imported]);
+
+  const updated = edition();
+  updated.recipients[0].purchases[0].payments = [{ personId: "papa", cents: 700 }, { personId: "lea", cents: 800 }];
+  assert.equal(writer.saveEdition(updated), "saved");
+  const persisted = localStorage.getItem(CHRISTMAS_STORAGE_KEY)!;
+  assert.equal(JSON.parse(persisted).version, 2);
+  assert.deepEqual(parseChristmasBackup(persisted), [updated]);
+});
+
+test("rejects a purchase without payments or with the same buyer twice", () => {
+  const updated = edition();
+  const purchase = updated.recipients[0].purchases[0];
+  purchase.payments = [];
+  assert.throws(() => parseChristmasBackup(serializeChristmasBackup([updated])));
+  purchase.payments = [{ personId: "papa", cents: 900 }, { personId: "papa", cents: 600 }];
+  assert.throws(() => parseChristmasBackup(serializeChristmasBackup([updated])));
 });

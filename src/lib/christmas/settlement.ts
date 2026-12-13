@@ -1,4 +1,4 @@
-import type { ChristmasEdition, ChristmasRecipient, GiftDelivery } from "./types";
+import type { ChristmasEdition, ChristmasRecipient, GiftDelivery, GiftPurchase } from "./types";
 
 export interface RecipientTotals {
   plannedCents: number;
@@ -41,9 +41,13 @@ function sum(rows: { cents: number }[]): number {
   return rows.reduce((total, row) => total + row.cents, 0);
 }
 
+export function getPurchaseTotal(purchase: GiftPurchase): number {
+  return sum(purchase.payments);
+}
+
 export function getRecipientTotals(recipient: ChristmasRecipient): RecipientTotals {
   const plannedCents = sum(recipient.pledges);
-  const spentCents = sum(recipient.purchases);
+  const spentCents = recipient.purchases.reduce((total, purchase) => total + getPurchaseTotal(purchase), 0);
   return {
     plannedCents,
     spentCents,
@@ -90,7 +94,9 @@ export function buildChristmasSettlement(edition: ChristmasEdition): ChristmasSe
     const { personId: recipientId, pledges, purchases, overrunShares, delivery } = recipient;
     const { overrunCents, remainderCents } = getRecipientTotals(recipient);
     for (const pledge of pledges) addToBalance(pledge.personId, -pledge.cents);
-    for (const purchase of purchases) addToBalance(purchase.paidById, purchase.cents);
+    for (const purchase of purchases) {
+      for (const payment of purchase.payments) addToBalance(payment.personId, payment.cents);
+    }
 
     const remainingCents = overrunCents - sum(overrunShares);
     if (remainingCents !== 0) {

@@ -8,7 +8,7 @@ function lea(): ChristmasRecipient {
   return {
     personId: "lea",
     pledges: [{ personId: "maman", cents: 4000 }, { personId: "papa", cents: 3000 }, { personId: "moi", cents: 3000 }],
-    purchases: [{ id: "gift", label: "Cadeau", paidById: "moi", cents: 8000 }],
+    purchases: [{ id: "gift", label: "Cadeau", payments: [{ personId: "moi", cents: 8000 }] }],
     overrunShares: [],
     delivery: { method: "envelope", paidById: "moi" },
   };
@@ -42,7 +42,7 @@ function otherGift(pledger: string, buyer: string, cents: number): ChristmasReci
   return {
     personId: "noe",
     pledges: [{ personId: pledger, cents }],
-    purchases: [{ id: "book", label: "Livre", paidById: buyer, cents }],
+    purchases: [{ id: "book", label: "Livre", payments: [{ personId: buyer, cents }] }],
     overrunShares: [],
     delivery: null,
   };
@@ -67,10 +67,10 @@ test("keeps recipient payout separate when the recipient also contributes", () =
 
 test("requires updated overrun shares without using another gift's remainder", () => {
   const recipient = otherGift("papa", "moi", 10000);
-  recipient.purchases[0].cents = 12000;
+  recipient.purchases[0].payments[0].cents = 12000;
   recipient.overrunShares = [{ personId: "maman", cents: 1000 }, { personId: "papa", cents: 1000 }];
   assert.equal(buildChristmasSettlement(edition(lea(), recipient)).status, "ready");
-  recipient.purchases[0].cents = 12100;
+  recipient.purchases[0].payments[0].cents = 12100;
   assert.deepEqual(buildChristmasSettlement(edition(lea(), recipient)), {
     status: "pending",
     issues: [{ recipientId: "noe", reason: "unallocated-overrun", cents: 2100, remainingCents: 100 }],
@@ -84,8 +84,8 @@ test("handles money at the cent", () => {
   assert.equal(parseEuroCents("-1"), null);
   const recipient = otherGift("papa", "moi", 30);
   recipient.purchases = [
-    { id: "a", label: "A", paidById: "moi", cents: 10 },
-    { id: "b", label: "B", paidById: "maman", cents: 20 },
+    { id: "a", label: "A", payments: [{ personId: "moi", cents: 10 }] },
+    { id: "b", label: "B", payments: [{ personId: "maman", cents: 20 }] },
   ];
   assert.deepEqual(getRecipientTotals(recipient), { plannedCents: 30, spentCents: 30, remainderCents: 0, overrunCents: 0 });
   const result = buildChristmasSettlement(edition(recipient));
@@ -109,13 +109,13 @@ test("requires delivery for positive remainders and handles an entirely cash gif
 
 test("keeps assigned overrun shares visible when the overrun disappears", () => {
   const recipient = otherGift("papa", "moi", 10000);
-  recipient.purchases[0].cents = 10000;
+  recipient.purchases[0].payments[0].cents = 10000;
   recipient.overrunShares = [{ personId: "maman", cents: 1000 }];
   assert.deepEqual(buildChristmasSettlement(edition(recipient)), {
     status: "pending",
     issues: [{ recipientId: "noe", reason: "unallocated-overrun", cents: 0, remainingCents: -1000 }],
   });
-  recipient.purchases[0].cents = 8000;
+  recipient.purchases[0].payments[0].cents = 8000;
   assert.deepEqual(buildChristmasSettlement(edition(recipient)), {
     status: "pending",
     issues: [
@@ -127,10 +127,24 @@ test("keeps assigned overrun shares visible when the overrun disappears", () => 
 
 test("reports the amount to remove from an over-allocated overrun", () => {
   const recipient = otherGift("papa", "moi", 10000);
-  recipient.purchases[0].cents = 11500;
+  recipient.purchases[0].payments[0].cents = 11500;
   recipient.overrunShares = [{ personId: "maman", cents: 2000 }];
   assert.deepEqual(buildChristmasSettlement(edition(recipient)), {
     status: "pending",
     issues: [{ recipientId: "noe", reason: "unallocated-overrun", cents: 1500, remainingCents: -500 }],
   });
+});
+
+test("splits a gift purchase among the people who actually paid", () => {
+  const recipient = lea();
+  recipient.purchases = [{
+    id: "gift",
+    label: "Cadeau",
+    payments: [{ personId: "papa", cents: 3000 }, { personId: "moi", cents: 5000 }],
+  }];
+  assert.deepEqual(getRecipientTotals(recipient), { plannedCents: 10000, spentCents: 8000, remainderCents: 2000, overrunCents: 0 });
+  const result = buildChristmasSettlement(edition(recipient));
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.reimbursements, [{ fromId: "maman", toId: "moi", cents: 4000 }]);
+  assert.equal(result.payouts[0]?.cents, 2000);
 });

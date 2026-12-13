@@ -7,6 +7,7 @@ import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasPerson, ChristmasRecipient, GiftPurchase, Participation } from "@/lib/christmas/types";
 import { ChristmasChoiceField } from "./ChristmasChoiceField";
 import { ChristmasFormDialog } from "./ChristmasFormDialog";
+import { ChristmasPurchasePayments } from "./ChristmasPurchasePayments";
 import { field, fieldLabel, getPersonNames, getWriteError } from "./ui";
 
 export type RecipientEdit =
@@ -43,15 +44,23 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
 
   function submit(form: FormData): string | null {
     const personId = String(form.get("person") ?? "");
-    const cents = parseEuroCents(String(form.get("amount") ?? ""));
     let updated = recipient;
 
     switch (edit.kind) {
       case "purchase": {
         const label = String(form.get("label") ?? "").trim();
-        if (!label || !personId) return "Renseigne l’achat et la personne qui l’a payé.";
-        if (cents === null || cents === 0) return "Saisis un montant supérieur à 0 € avec deux décimales au maximum.";
-        const purchase = { id: edit.purchase?.id ?? createLocalId(), label, paidById: personId, cents };
+        if (!label) return "Renseigne le libellé de l’achat.";
+        const buyers = form.getAll("buyer").map(String);
+        if (buyers.length === 0) return "Coche au moins une personne qui a payé.";
+        const payments: Participation[] = [];
+        for (const buyer of buyers) {
+          const paid = parseEuroCents(String(form.get(`payment:${buyer}`) ?? ""));
+          if (paid === null || paid === 0) {
+            return `Saisis un montant supérieur à 0 € pour ${names.get(buyer)}, avec deux décimales au maximum.`;
+          }
+          payments.push({ personId: buyer, cents: paid });
+        }
+        const purchase = { id: edit.purchase?.id ?? createLocalId(), label, payments };
         updated = {
           ...recipient,
           purchases: edit.purchase
@@ -64,6 +73,7 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
       case "overrun": {
         const participant = edit.row?.personId ?? personId;
         if (!participant) return "Choisis une personne.";
+        const cents = parseEuroCents(String(form.get("amount") ?? ""));
         if (cents === null) return moneyError;
         const shares = replaceParticipation(participationRows, participant, cents);
         updated = { ...recipient, [edit.kind === "pledge" ? "pledges" : "overrunShares"]: shares };
@@ -92,10 +102,10 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
     eligible = people.filter(({ id }) => !participationRows.some((row) => row.personId === id));
   }
 
-  const defaultPerson = edit.kind === "purchase" ? edit.purchase?.paidById
-    : edit.kind === "delivery" ? recipient.delivery?.paidById
-    : edit.row?.personId;
-  const amount = edit.kind === "purchase" ? edit.purchase?.cents : edit.kind === "delivery" ? undefined : edit.row?.cents;
+  const options = eligible.map(({ id, name }) => ({ value: id, label: names.get(id) ?? name }));
+  const defaultPerson = edit.kind === "delivery" ? recipient.delivery?.paidById
+    : edit.kind === "purchase" ? undefined : edit.row?.personId;
+  const amount = edit.kind === "pledge" || edit.kind === "overrun" ? edit.row?.cents : undefined;
   const fixedParticipant = (edit.kind === "pledge" || edit.kind === "overrun") && edit.row;
 
   return (
@@ -115,17 +125,19 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
           sideBySide
         />
       )}
-      {fixedParticipant ? (
+      {edit.kind === "purchase" ? (
+        <ChristmasPurchasePayments options={options} payments={edit.purchase?.payments ?? []} />
+      ) : fixedParticipant ? (
         <p className="wrap-anywhere text-sm font-medium">{names.get(fixedParticipant.personId)}</p>
       ) : (
         <ChristmasChoiceField
           name="person"
-          label={edit.kind === "purchase" ? "Payé par" : edit.kind === "delivery" ? "Remis par" : "Personne"}
-          options={eligible.map(({ id, name }) => ({ value: id, label: names.get(id) ?? name }))}
+          label={edit.kind === "delivery" ? "Remis par" : "Personne"}
+          options={options}
           defaultValue={defaultPerson}
         />
       )}
-      {edit.kind !== "delivery" && (
+      {(edit.kind === "pledge" || edit.kind === "overrun") && (
         <label className={fieldLabel}>
           Montant en euros
           <input className={field} name="amount" inputMode="decimal" defaultValue={amount === undefined ? "" : String(amount / 100).replace(".", ",")} required />

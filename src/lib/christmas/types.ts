@@ -11,8 +11,7 @@ export interface Participation {
 export interface GiftPurchase {
   id: string;
   label: string;
-  paidById: string;
-  cents: number;
+  payments: Participation[];
 }
 
 export interface GiftDelivery {
