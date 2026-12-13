@@ -31,6 +31,18 @@ est stocké dans ton navigateur.
 - **Persistance locale** : tout est stocké dans le `localStorage` de ton
   navigateur. Aucune donnée n'est envoyée sur un serveur.
 
+## Cadeaux de Noël
+
+L’espace **Cadeaux de Noël** regroupe les cadeaux par année. Pour chaque destinataire,
+renseigne les participations promises et les achats avancés. Si le budget dépasse le
+prix des achats, attribue la somme à remettre au destinataire, en enveloppe ou par
+virement. Si les achats dépassent le budget, répartis la différence entre les proches.
+
+Le bilan compense les avances sur l’ensemble de l’édition et propose les virements
+à effectuer à la fin. Les sommes à offrir aux destinataires restent visibles à part.
+Les éditions sont conservées dans le navigateur. Les boutons **Sauvegarder Noël** et
+**Restaurer Noël** permettent de récupérer l’ensemble des éditions avec un fichier JSON.
+
 ## Prérequis
 
 - [Node.js](https://nodejs.org/) 20.9 ou plus récent
@@ -71,6 +83,7 @@ L'application est alors disponible sur [http://localhost:3000](http://localhost:
 ## Vérifier le projet
 
 ```bash
+npm test
 npm run lint
 npm run build
 ```
@@ -83,6 +96,7 @@ npm run build
 | `npm run build` | Produit le build optimisé pour la production. |
 | `npm run start` | Lance le build de production (à exécuter après `npm run build`). |
 | `npm run lint` | Vérifie le code avec ESLint. |
+| `npm test` | Vérifie le calcul et le stockage des cadeaux de Noël. |
 
 ## Stack technique
 
