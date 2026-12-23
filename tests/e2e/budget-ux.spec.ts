@@ -1,0 +1,148 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { STORAGE_KEY } from "../../src/lib/constants";
+import type { Entry } from "../../src/lib/types";
+
+const rent: Entry = {
+  id: "rent", type: "expense", category: "Loyer / Crédit", label: "Loyer",
+  amount: 800, frequency: "monthly", createdAt: 1,
+};
+const insurance: Entry = {
+  ...rent, id: "house", label: "Maison", category: "Assurances", frequency: "annual", amount: 600,
+};
+
+async function open(page: Page, entries: Entry[] = []) {
+  await page.goto("/");
+  await page.evaluate(({ key, entries }) => localStorage.setItem(key, JSON.stringify(entries)), {
+    key: STORAGE_KEY, entries,
+  });
+  await page.reload();
+}
+
+test.use({ viewport: { width: 320, height: 568 }, hasTouch: true });
+
+test("le premier ajout est à portée et les types restent lisibles en grand texte", async ({ page }) => {
+  await open(page);
+  const add = page.getByRole("button", { name: "Ajouter ma première entrée" });
+  await expect(page.getByRole("button", { name: /Restaurer une sauvegarde/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { name: /Reste disponible/ })).toHaveCount(0);
+  await expect(add).toBeInViewport({ ratio: 1 });
+  await add.tap();
+  const dialog = page.getByRole("dialog");
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await page.evaluate(() => document.fonts.ready);
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  for (const type of ["Revenu", "Dépense", "Épargne"]) {
+    const label = dialog.getByText(type, { exact: true });
+    expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await label.tap();
+    await expect(dialog.getByRole("radio", { name: type })).toBeChecked();
+  }
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("l’aperçu conserve l’arrondi, l’ajout est visible et la catégorie peut être réutilisée", async ({ page }) => {
+  await open(page, [rent]);
+  const add = page.getByRole("button", { name: "Ajouter une entrée" });
+  await expect(add).toBeInViewport({ ratio: 1 });
+  await add.tap();
+  const dialog = page.getByRole("dialog");
+  const amount = dialog.getByRole("textbox", { name: "Montant (€)" });
+  await amount.fill("1.000");
+  await expect(dialog).toContainText(/1,00\s*€/);
+  await amount.fill("9,999");
+  await expect(dialog).toContainText(/10,00\s*€/);
+  const category = dialog.getByRole("combobox", { name: "Catégorie" });
+  await category.selectOption({ label: "Créer une catégorie…" });
+  await dialog.getByLabel("Nouvelle catégorie").fill("Animaux");
+  await dialog.getByLabel(/Libellé/).fill("Vétérinaire");
+  await dialog.getByRole("button", { name: "Ajouter", exact: true }).tap();
+  await expect(dialog).toBeHidden();
+  const see = page.getByText("Voir l’entrée", { exact: true });
+  await expect(see).toBeVisible();
+  await see.tap();
+  const row = page.getByRole("button", { name: /Modifier Vétérinaire/ });
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+  await expect(row).toContainText(/10,00/);
+  await add.tap();
+  await category.selectOption({ label: "Animaux" });
+  await expect(category).toHaveValue("Animaux");
+  await category.selectOption({ label: "Créer une catégorie…" });
+  await dialog.getByLabel("Nouvelle catégorie").fill("  ANIMAUX ");
+  await expect(dialog).toContainText("« Animaux » sera réutilisée");
+  await dialog.getByText("Revenu", { exact: true }).tap();
+  await expect(category.getByRole("option", { name: "Animaux" })).toHaveCount(0);
+});
+
+test("une catégorie annuelle ouvre ses entrées et le retour retrouve la projection et le filtre", async ({ page }) => {
+  await open(page, [rent, insurance]);
+  const filter = page.getByRole("button", { name: "Revenus", exact: true });
+  const year = page.getByRole("button", { name: "Année", exact: true });
+  const month = page.getByRole("button", { name: "Mois type", exact: true });
+  await filter.tap();
+  await year.tap();
+  await month.tap();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await year.tap();
+  const detail = page.getByRole("button", { name: /Assurances/ });
+  await detail.tap();
+  await expect(page.getByRole("button", { name: /Modifier Maison/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Modifier Loyer/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /Modifier Maison/ }).tap();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Montant (€)").fill("601");
+  await dialog.getByRole("button", { name: "Enregistrer" }).tap();
+  await expect(dialog).toBeHidden();
+  await page.getByText(/Retour à la projection/).tap();
+  await expect(detail).toBeFocused();
+  await month.tap();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Modifier Loyer/ })).toHaveCount(0);
+});
+
+test("le focus revient à la restauration après annulation au clavier", async ({ page }) => {
+  await open(page, [rent]);
+  const restore = page.getByRole("button", { name: /Restaurer le budget/ });
+  const chooser = page.waitForEvent("filechooser");
+  await restore.click();
+  await (await chooser).setFiles({
+    name: "budget.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, entries: [insurance] })),
+  });
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(restore).toBeFocused();
+  await expect(page.getByRole("button", { name: /Modifier Loyer/ })).toBeVisible();
+});
+
+test("un montant historique reste exact à la modification et dans la sauvegarde", async ({ page }) => {
+  await open(page, [{ ...rent, amount: 0.015 }]);
+  await page.getByRole("button", { name: /Modifier Loyer/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(/0,015\s*€/);
+  await dialog.getByLabel(/Libellé/).fill("Nouveau loyer");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog).toBeHidden();
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+  expect(saved[0].amount).toBe(0.015);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Sauvegarder le budget/ }).click();
+  const path = await (await download).path();
+  expect(JSON.parse(await readFile(path, "utf8")).entries[0].amount).toBe(0.015);
+});
+
+test("la confirmation mène à la dernière des 101 entrées", async ({ page }) => {
+  await open(page, Array.from({ length: 100 }, (_, i) => ({ ...rent, id: String(i) })));
+  await page.getByRole("button", { name: "Ajouter une entrée" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Montant (€)").fill("1e3");
+  await expect(dialog).toContainText(/1\s*000,00/);
+  await dialog.getByLabel(/Libellé/).fill("Internet");
+  await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByText("Voir l’entrée")).toBeInViewport();
+  await page.getByText("Voir l’entrée").click();
+  const target = page.getByRole("button", { name: /Modifier Internet/ });
+  await expect(target).toBeFocused();
+  await expect(target).toBeInViewport();
+});

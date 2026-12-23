@@ -11,6 +11,7 @@ import type { Entry, EntryInput, EntryType, Frequency } from "@/lib/types";
 
 interface EntryFormProps {
   entry?: Entry;
+  entries: Entry[];
   initialType: EntryType;
   onCancel: () => void;
   onSubmit: (data: EntryInput) => void;
@@ -25,14 +26,14 @@ const FREQUENCY_ORDER: Frequency[] = ["monthly", "annual", "one-time"];
 const CUSTOM_CATEGORY = "__custom__";
 const fieldClass = "min-h-11 w-full rounded-lg border border-budget-control bg-budget-surface px-3 text-base font-normal text-budget-ink placeholder:text-budget-muted aria-invalid:border-budget-danger";
 
-export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRemove, busy, canWrite, onDirtyChange }: EntryFormProps) {
+export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onRequestRemove, busy, canWrite, onDirtyChange }: EntryFormProps) {
   const entryType = entry?.type ?? initialType;
   const entryCategory = entry?.category ?? DEFAULT_CATEGORIES[entryType][0];
-  const hasDefaultCategory = DEFAULT_CATEGORIES[entryType].includes(entryCategory);
   const [type, setType] = useState(entryType);
-  const [category, setCategory] = useState(hasDefaultCategory ? entryCategory : CUSTOM_CATEGORY);
-  const [customCategory, setCustomCategory] = useState(hasDefaultCategory ? "" : entryCategory);
-  const [amount, setAmount] = useState(entry ? String(entry.amount).replace(".", ",") : "");
+  const [category, setCategory] = useState<string | null>(entryCategory);
+  const [customCategory, setCustomCategory] = useState("");
+  const originalAmount = entry ? String(entry.amount).replace(".", ",") : "";
+  const [amount, setAmount] = useState(originalAmount);
   const [label, setLabel] = useState(entry?.label ?? "");
   const [frequency, setFrequency] = useState<Frequency>(entry?.frequency ?? "monthly");
   const [error, setError] = useState<"amount" | "category" | null>(null);
@@ -43,12 +44,25 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
   const frequencyHintId = `${formId}-frequency-hint`;
   const parsedAmount = Number(amount.replace(/[\u0020\u00a0\u202f]/g, "").replace(",", "."));
   const roundedAmount = Math.round(parsedAmount * 100) / 100;
-  const validAmount = Number.isFinite(roundedAmount) && roundedAmount > 0;
   const showMonthlyAverage = frequency !== "monthly";
+  const categories = [...new Set([
+    ...DEFAULT_CATEGORIES[type],
+    ...entries.filter(item => item.type === type).map(item => item.category),
+    // Keep an open draft selectable even if another tab removes its category.
+    ...(category !== null ? [category] : []),
+  ])];
+  let customOption = CUSTOM_CATEGORY;
+  while (categories.includes(customOption)) customOption += "_";
+  const normalizedCategory = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
+  const existingCategory = category === null
+    ? categories.find((item) => normalizedCategory(item) === normalizedCategory(customCategory))
+    : undefined;
+  const keepsOriginalAmount = !!entry && amount === originalAmount;
+  const retainedAmount = keepsOriginalAmount ? entry.amount : roundedAmount;
+  const validAmount = Number.isFinite(retainedAmount) && retainedAmount > 0;
   const dirty = type !== entryType ||
-    category !== (hasDefaultCategory ? entryCategory : CUSTOM_CATEGORY) ||
-    customCategory !== (hasDefaultCategory ? "" : entryCategory) ||
-    amount !== (entry ? String(entry.amount).replace(".", ",") : "") ||
+    category !== entryCategory ||
+    amount !== originalAmount ||
     frequency !== (entry?.frequency ?? "monthly") || label !== (entry?.label ?? "");
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
 
@@ -69,14 +83,14 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
       return;
     }
 
-    const finalCategory = category === CUSTOM_CATEGORY ? customCategory.trim() : category;
+    const finalCategory = category === null ? existingCategory ?? customCategory.trim() : category;
     if (!finalCategory) {
       setError("category");
       categoryInput.current?.focus();
       return;
     }
 
-    const finalAmount = entry && amount === String(entry.amount).replace(".", ",") ? entry.amount : roundedAmount;
+    const finalAmount = retainedAmount;
     onSubmit({ type, category: finalCategory, amount: finalAmount, frequency, label: label.trim() });
   }
 
@@ -85,7 +99,8 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
       <fieldset disabled={busy} className="contents">
       <fieldset className="mb-5">
         <legend className="mb-2 text-sm font-semibold">Type d’entrée</legend>
-        <div className="grid grid-cols-3 gap-1 rounded-xl border border-budget-line bg-budget-subtle p-1">
+        <div className="@container">
+        <div className="grid grid-cols-1 gap-1 rounded-xl border border-budget-line bg-budget-subtle p-1 @min-[16.5em]:grid-cols-3">
           {TYPE_ORDER.map((option) => (
             <label key={option} className="min-w-0 cursor-pointer">
               <input
@@ -101,6 +116,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
               </span>
             </label>
           ))}
+        </div>
         </div>
       </fieldset>
 
@@ -120,9 +136,14 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
             }}
             placeholder="0,00"
             aria-invalid={error === "amount"}
-            aria-describedby={error === "amount" ? errorId : undefined}
+            aria-describedby={error === "amount" ? errorId : validAmount ? `${formId}-retained` : undefined}
             className={fieldClass}
           />
+          {validAmount && <p id={`${formId}-retained`} className="wrap-anywhere text-budget-muted">
+            {keepsOriginalAmount && entry && Number(entry.amount.toFixed(2)) !== entry.amount
+              ? `Montant conservé : ${String(entry.amount).replace(".", ",")} €`
+              : `Montant ${roundedAmount !== parsedAmount ? "arrondi" : "retenu"} : ${formatCurrency(retainedAmount)}`}
+          </p>}
           {error === "amount" && <span id={errorId} role="alert" className="block text-budget-danger">Saisis un montant d’au moins 0,01 €.</span>}
         </div>
 
@@ -145,7 +166,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
         {showMonthlyAverage && (
           <p id={frequencyHintId} className="wrap-anywhere rounded-lg bg-budget-subtle px-3 py-2 text-sm text-budget-muted sm:col-span-2">
             {validAmount
-              ? <>Dans le mois type, cela représente <strong className="font-semibold text-budget-ink">{formatCurrency(monthlyAverageAmount({ amount: roundedAmount, frequency }))} par mois</strong>.</>
+              ? <>Dans le mois type, cela représente <strong className="font-semibold text-budget-ink">{formatCurrency(monthlyAverageAmount({ amount: retainedAmount, frequency }))} par mois</strong>.</>
               : "Le montant sera réparti sur 12 mois dans le mois type."}
           </p>
         )}
@@ -155,19 +176,19 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
           <select
             id={`${formId}-category`}
             name="category"
-            value={category}
+            value={category ?? customOption}
             onChange={(event) => {
-              setCategory(event.target.value);
+              setCategory(event.target.value === customOption ? null : event.target.value);
               if (error === "category") setError(null);
             }}
             className={fieldClass}
           >
-            {DEFAULT_CATEGORIES[type].map((option) => <option key={option}>{option}</option>)}
-            <option value={CUSTOM_CATEGORY}>Créer une catégorie…</option>
+            {categories.map((option) => <option key={option} value={option}>{option}</option>)}
+            <option value={customOption}>Créer une catégorie…</option>
           </select>
         </div>
 
-        {category === CUSTOM_CATEGORY && (
+        {category === null && (
           <div className="min-w-0 space-y-1.5 text-sm font-medium sm:col-span-2">
             <label htmlFor={`${formId}-custom-category`} className="block">Nouvelle catégorie</label>
             <input
@@ -185,6 +206,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
               aria-describedby={error === "category" ? errorId : undefined}
               className={fieldClass}
             />
+            {existingCategory && <p className="wrap-anywhere text-budget-muted">La catégorie « {existingCategory} » sera réutilisée.</p>}
             {error === "category" && <span id={errorId} role="alert" className="block text-budget-danger">Indique le nom de la catégorie.</span>}
           </div>
         )}

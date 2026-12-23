@@ -33,7 +33,7 @@ export function SummaryCards({ summary, isMonthly }: SummaryCardsProps) {
           {METRICS.map(({ type, sign, accent }) => {
             const amount = summary[type];
             return (
-              <div key={type} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] items-baseline gap-3 py-2 first:pt-3 last:pb-0 sm:py-2.5 lg:first:pt-0">
+              <div key={type} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 first:pt-3 last:pb-0 sm:py-2.5 lg:first:pt-0">
                 <dt className="text-sm font-medium text-budget-muted">{TYPE_PLURAL_LABELS[type]}</dt>
                 <dd className={`wrap-anywhere text-right text-sm font-semibold tabular-nums sm:text-base ${accent}`}>
                   {amount !== 0 && <>{sign}&nbsp;</>}{formatCurrency(amount)}

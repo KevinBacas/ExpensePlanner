@@ -1,5 +1,6 @@
 "use client";
 
+import { useChristmasEditing } from "@/hooks/useChristmasEditing";
 import { useState } from "react";
 import { createLocalId } from "@/lib/id";
 import { planPersonRemoval, type ChristmasCommand, type RemovalPlan } from "@/lib/christmas/edition";
@@ -7,41 +8,38 @@ import { formatGiftMoney } from "@/lib/christmas/money";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasEdition, ChristmasPerson } from "@/lib/christmas/types";
 import { ChristmasFormDialog } from "./ChristmasFormDialog";
-import { downloadChristmasEditions, field, fieldLabel, getPersonNames, getWriteError, secondaryAction, textAction } from "./ui";
+import { field, fieldLabel, getPersonNames, getWriteError, secondaryAction, textAction } from "./ui";
 
 interface ChristmasPeopleProps {
   edition: ChristmasEdition;
-  editions: ChristmasEdition[];
   addingPerson: boolean;
   onAddingPersonChange: (adding: boolean) => void;
-  onCommand: (command: ChristmasCommand) => ChristmasWriteResult;
-  onRemovePerson: (plan: RemovalPlan) => ChristmasWriteResult;
+  onCommand: (command: ChristmasCommand, expectedEdition?: ChristmasEdition) => ChristmasWriteResult;
+  onRemovePerson: (plan: RemovalPlan, expectedEdition?: ChristmasEdition) => ChristmasWriteResult;
 }
 type PersonEdit = { kind: "rename"; person: ChristmasPerson } | { kind: "remove"; plan: RemovalPlan };
 
-export function ChristmasPeople({ edition, editions, addingPerson, onAddingPersonChange, onCommand, onRemovePerson }: ChristmasPeopleProps) {
+export function ChristmasPeople({ edition, addingPerson, onAddingPersonChange, onCommand, onRemovePerson }: ChristmasPeopleProps) {
+  const { downloadCurrent, conflicted } = useChristmasEditing();
   const [personEdit, setPersonEdit] = useState<PersonEdit | null>(null);
+  const [openedEdition, setOpenedEdition] = useState(edition);
   const edit = addingPerson ? { kind: "add" as const } : personEdit;
   const names = getPersonNames(edition.people);
 
   function remove(personId: string) {
     const plan = planPersonRemoval(edition, personId);
-    if (plan.ok) setPersonEdit({ kind: "remove", plan });
+    if (plan.ok) { setOpenedEdition(edition); setPersonEdit({ kind: "remove", plan }); }
   }
 
   function save(form: FormData): string | null {
     if (!edit) return null;
     let result: ChristmasWriteResult;
     if (edit.kind === "remove") {
-      result = onRemovePerson(edit.plan);
-      if (result === "changed" && JSON.stringify(edition) !== edit.plan.reference) {
-        remove(edit.plan.personId);
-        return "L’édition a changé. Vérifie le nouvel aperçu avant de confirmer.";
-      }
+      result = onRemovePerson(edit.plan, openedEdition);
     } else {
       const name = String(form.get("name") ?? "").trim();
       result = onCommand(edit.kind === "add" ? { type: "add-person", personId: createLocalId(), name }
-        : { type: "rename-person", personId: edit.person.id, name });
+        : { type: "rename-person", personId: edit.person.id, name }, edit.kind === "add" ? edition : openedEdition);
     }
     return result === "saved" ? null : getWriteError(result);
   }
@@ -62,7 +60,7 @@ export function ChristmasPeople({ edition, editions, addingPerson, onAddingPerso
               <li key={person.id} className="flex flex-wrap items-center justify-between gap-x-2 py-1">
                 <span className="wrap-anywhere text-sm font-medium">{names.get(person.id)}</span>
                 <div className="flex flex-wrap">
-                  <button type="button" className={textAction} aria-label={`Renommer ${names.get(person.id)}`} onClick={() => setPersonEdit({ kind: "rename", person })}>Renommer</button>
+                  <button type="button" className={textAction} aria-label={`Renommer ${names.get(person.id)}`} onClick={() => { setOpenedEdition(edition); setPersonEdit({ kind: "rename", person }); }}>Renommer</button>
                   <button type="button" className={textAction} aria-label={`Retirer ${names.get(person.id)}`} onClick={() => remove(person.id)}>Retirer</button>
                 </div>
               </li>
@@ -81,7 +79,7 @@ export function ChristmasPeople({ edition, editions, addingPerson, onAddingPerso
           {edit.kind === "remove" ? (
             <>
               <RemovalSummary plan={edit.plan} names={names} />
-              <button type="button" className={secondaryAction} onClick={() => downloadChristmasEditions(editions)}>Sauvegarder Noël avant le retrait</button>
+              <button type="button" className={secondaryAction} disabled={conflicted} onClick={downloadCurrent}>Sauvegarder Noël avant le retrait</button>
             </>
           ) : (
             <label className={fieldLabel}>Nom ou prénom
@@ -97,24 +95,42 @@ export function ChristmasPeople({ edition, editions, addingPerson, onAddingPerso
 function RemovalSummary({ plan, names }: { plan: RemovalPlan; names: Map<string, string> }) {
   const r = plan.impact.removedRecipient;
   const sum = (rows: { cents: number }[]) => rows.reduce((s, row) => s + row.cents, 0);
-  return <div className="space-y-3 text-sm">
-    <p>Retirer {names.get(plan.personId)} de cette édition supprimera les lignes financières indiquées.</p>
-    {r && <section>
-      <h3 className="font-semibold">Fiche entière de {names.get(r.personId)}</h3>
-      <p>Participations {formatGiftMoney(sum(r.pledges))} · Compléments {formatGiftMoney(sum(r.overrunShares))} · Achats {formatGiftMoney(sum(r.purchases.flatMap(p => p.payments)))}</p>
-      {r.purchases.map(p => <p key={p.id}>{p.label} · {formatGiftMoney(sum(p.payments))} · achat retiré</p>)}
+  const advances = new Map<string, number>();
+  for (const purchase of r?.purchases ?? []) {
+    for (const { personId, cents } of purchase.payments) {
+      advances.set(personId, (advances.get(personId) ?? 0) + cents);
+    }
+  }
+  const metrics = [
+    ["plannedCents", "Budget prévu"], ["spentCents", "Achats avancés"],
+    ["remainderCents", "Reste à offrir"], ["overrunCents", "Dépassement"],
+  ] as const;
+  const person = names.get(plan.personId);
+  return <div className="space-y-3 wrap-anywhere text-sm">
+    <p>Tu vas retirer <strong>{person}</strong> de cette édition.</p>
+    {r && <section className="space-y-1">
+      <h3 className="font-semibold">Fiche entière de {person}</h3>
+      {advances.size > 0 && <>
+        <p>Les {formatGiftMoney(sum(r.purchases.flatMap(p => p.payments)))} d’achats seront retirés du bilan, y compris les avances suivantes.</p>
+        <ul className="list-disc ps-5">{Array.from(advances, ([id, cents]) =>
+          <li key={id}>{names.get(id)} · {formatGiftMoney(cents)}</li>)}</ul>
+        <p className="text-budget-muted">Achats retirés · {r.purchases.map(p => p.label).join(", ")}</p>
+      </>}
+      {r.pledges.length > 0 && <p>Participations retirées · {formatGiftMoney(sum(r.pledges))}</p>}
+      {r.overrunShares.length > 0 && <p>Compléments retirés · {formatGiftMoney(sum(r.overrunShares))}</p>}
       {r.delivery && <p>Remise supprimée.</p>}
     </section>}
-    {plan.impact.affected.map(row => <section key={row.recipientId} className="border-t border-budget-line pt-2">
+    {plan.impact.affected.some(row => row.removedPurchaseCents > 0) &&
+      <p>Sur les autres fiches, seules les avances de {person} seront retirées. Les avances des autres acheteurs seront conservées.</p>}
+    {plan.impact.affected.map(row => <section key={row.recipientId} className="space-y-1 border-t border-budget-line pt-2">
       <h3 className="font-semibold">Fiche de {names.get(row.recipientId)}</h3>
-      <p>Participations retirées {formatGiftMoney(row.removedPledgeCents)} · Compléments retirés {formatGiftMoney(row.removedOverrunCents)} · Avances retirées {formatGiftMoney(row.removedPurchaseCents)}</p>
-      {row.purchases.map(p => <p key={p.id}>{p.label} · {formatGiftMoney(p.cents)} · {p.removed ? "achat retiré" : "achat partagé conservé"}</p>)}
+      {row.removedPledgeCents > 0 && <p>Participations retirées · {formatGiftMoney(row.removedPledgeCents)}</p>}
+      {row.removedOverrunCents > 0 && <p>Compléments retirés · {formatGiftMoney(row.removedOverrunCents)}</p>}
+      {row.purchases.map(p => <p key={p.id}>{p.label} · {formatGiftMoney(p.cents)} retirés · {p.removed ? "achat retiré" : "achat partagé conservé"}</p>)}
       {row.deliveryRemoved && <p>Remise supprimée.</p>}
-      <p>Budget prévu {formatGiftMoney(row.before.plannedCents)} → {formatGiftMoney(row.after.plannedCents)}</p>
-      <p>Achats avancés {formatGiftMoney(row.before.spentCents)} → {formatGiftMoney(row.after.spentCents)}</p>
-      <p>Reste à offrir {formatGiftMoney(row.before.remainderCents)} → {formatGiftMoney(row.after.remainderCents)}</p>
-      <p>Dépassement {formatGiftMoney(row.before.overrunCents)} → {formatGiftMoney(row.after.overrunCents)}</p>
+      {metrics.map(([key, label]) => row.before[key] !== row.after[key] && (
+        <p key={key} className="text-budget-muted">{label} {formatGiftMoney(row.before[key])} → {formatGiftMoney(row.after[key])}</p>
+      ))}
     </section>)}
-    <p>Les avances des autres acheteurs seront conservées.</p>
   </div>;
 }

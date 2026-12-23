@@ -69,7 +69,7 @@ Ensemble des **Personnes** et de leurs **Cadeaux** pour une année précise. Cha
 Proche inscrit dans une **Édition de Noël**, qui peut cumuler les rôles de **Participant**, d'**Acheteur**, de **Destinataire** et de **Responsable de la remise** selon les cadeaux concernés.
 
 **Retrait d'une personne** :
-Suppression confirmée d'une **Personne** de son **Édition de Noël**, accompagnée du retrait de sa fiche destinataire éventuelle et de toutes ses références dans les autres **Cadeaux**. Les avances des autres acheteurs d'un achat partagé sont conservées.
+Suppression confirmée d'une **Personne** de son **Édition de Noël**. Sa fiche destinataire éventuelle disparaît en entier, avec les avances de tous ses acheteurs. Dans les autres **Cadeaux**, ses références sont retirées et les avances des autres acheteurs sont conservées.
 
 **Destinataire** :
 **Personne** à laquelle est destiné un **Cadeau**. Chaque personne peut avoir une seule fiche destinataire dans une **Édition de Noël**.

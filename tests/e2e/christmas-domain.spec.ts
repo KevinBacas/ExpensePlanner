@@ -55,6 +55,10 @@ test("le retrait confirmé d’une personne préserve les avances des autres ach
   await page.getByRole("button", { name: "Retirer Léa" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Fiche entière de Léa")).toBeVisible();
+  await expect(dialog).toContainText(/Papa · 30,00/);
+  await expect(dialog).toContainText(/seules les avances de Léa seront retirées/);
+  await expect(dialog).toContainText(/Jeu · 20,00.*achat partagé conservé/);
   await expect(dialog.getByText(/Noé/).first()).toBeVisible();
   await expect(dialog.getByText(/20,00|20 €/).first()).toBeVisible();
   const downloadPromise = page.waitForEvent("download");

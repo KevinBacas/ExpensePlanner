@@ -13,7 +13,7 @@ export interface BudgetStoreSnapshot {
 }
 
 export type BudgetWriteResult =
-  | { status: "saved" | "unchanged" }
+  | { status: "saved" | "unchanged"; entryId?: string }
   | { status: "conflict"; current: Entry | null }
   | { status: "changed"; snapshot: BudgetStoreSnapshot }
   | { status: "invalid"; reason: "storage" | "input" }
@@ -159,12 +159,18 @@ export function createBudgetStore({
     }
   }
 
-  function addEntry(input: EntryInput): Promise<BudgetWriteResult> {
+  function addEntryWithId(input: EntryInput): Promise<BudgetWriteResult> {
     const entry: Entry = { ...entryFields(input), id: createId(), createdAt: now() };
     return coordinated((storage) => {
       if (snapshot.status !== "ready") return { status: "invalid", reason: "storage" };
-      return persist([...snapshot.entries, entry], storage);
+      const result = persist([...snapshot.entries, entry], storage);
+      return result.status === "saved" ? { status: "saved", entryId: entry.id } : result;
     });
+  }
+
+  async function addEntry(input: EntryInput): Promise<BudgetWriteResult> {
+    const result = await addEntryWithId(input);
+    return result.status === "saved" ? { status: "saved" } : result;
   }
 
   function updateEntry(original: Entry, input: EntryInput): Promise<BudgetWriteResult> {
@@ -200,7 +206,7 @@ export function createBudgetStore({
     return restoreEntries([], expectedVersion);
   }
 
-  return { getSnapshot, subscribe, refresh, addEntry, updateEntry, removeEntry, restoreEntries, resetBudget };
+  return { getSnapshot, subscribe, refresh, addEntry, addEntryWithId, updateEntry, removeEntry, restoreEntries, resetBudget };
 }
 
 export const budgetStore = createBudgetStore({

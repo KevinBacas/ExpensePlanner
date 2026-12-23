@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatGiftMoney, parseEuroCents } from "@/lib/christmas/money";
 import type { Participation } from "@/lib/christmas/types";
 import { field, fieldLabel } from "./ui";
@@ -8,6 +8,7 @@ import { field, fieldLabel } from "./ui";
 interface ChristmasPurchasePaymentsProps {
   options: { value: string; label: string }[];
   payments: Participation[];
+  errorBuyer: { id: string } | null;
 }
 
 interface PaymentDraft {
@@ -15,7 +16,12 @@ interface PaymentDraft {
   amount: string;
 }
 
-export function ChristmasPurchasePayments({ options, payments }: ChristmasPurchasePaymentsProps) {
+export function ChristmasPurchasePayments({ options, payments, errorBuyer }: ChristmasPurchasePaymentsProps) {
+  const id = useId();
+  const inputs = useRef(new Map<string, HTMLInputElement>());
+  useEffect(() => {
+    if (errorBuyer) inputs.current.get(errorBuyer.id)?.focus();
+  }, [errorBuyer]);
   const [drafts, setDrafts] = useState(() => new Map<string, PaymentDraft>(
     payments.map(({ personId, cents }) => [personId, { checked: true, amount: String(cents / 100).replace(".", ",") }]),
   ));
@@ -27,6 +33,7 @@ export function ChristmasPurchasePayments({ options, payments }: ChristmasPurcha
     });
   }
 
+  const incomplete = [...drafts.values()].some(({ checked, amount }) => checked && !parseEuroCents(amount));
   const total = [...drafts.values()].reduce(
     (sum, { checked, amount }) => sum + (checked ? parseEuroCents(amount) ?? 0 : 0), 0,
   );
@@ -54,14 +61,21 @@ export function ChristmasPurchasePayments({ options, payments }: ChristmasPurcha
                 <label className="ms-10 me-3 mb-3 block max-w-48 text-sm font-medium">
                   Montant payé (€)
                   <input
+                    ref={(element) => { if (element) inputs.current.set(value, element); else inputs.current.delete(value); }}
                     className={field}
+                    aria-invalid={errorBuyer?.id === value && !parseEuroCents(draft.amount) ? true : undefined}
+                    aria-describedby={errorBuyer?.id === value && !parseEuroCents(draft.amount) ? `${id}-payment-error` : undefined}
                     name={`payment:${value}`}
                     aria-label={`Montant payé par ${label} en euros`}
                     inputMode="decimal"
                     value={draft.amount}
                     onChange={(event) => update(value, { amount: event.currentTarget.value })}
-                    required
                   />
+                  {errorBuyer?.id === value && !parseEuroCents(draft.amount) && (
+                    <span id={`${id}-payment-error`} role="alert" className="mt-1 block wrap-anywhere text-budget-danger">
+                      Saisis un montant supérieur à 0 € avec deux décimales au maximum.
+                    </span>
+                  )}
                 </label>
               )}
             </div>
@@ -69,7 +83,7 @@ export function ChristmasPurchasePayments({ options, payments }: ChristmasPurcha
         })}
       </div>
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="text-budget-muted">Total de l’achat</span>
+        <span className="text-budget-muted">{incomplete ? "Total incomplet" : "Total de l’achat"}</span>
         <output aria-label="Total de l’achat" className="font-semibold tabular-nums">{formatGiftMoney(total)}</output>
       </div>
     </fieldset>

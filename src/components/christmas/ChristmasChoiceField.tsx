@@ -28,7 +28,7 @@ export function ChristmasChoiceField({ name, label, options, defaultValue, sideB
     <fieldset className="min-w-0">
       <legend className={fieldLabel}>{label}</legend>
       <div className={sideBySide
-        ? "mt-1 grid grid-cols-2 gap-2"
+        ? "mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2"
         : "mt-1 divide-y divide-budget-line overflow-hidden rounded-lg border border-budget-control"}>
         {options.map((option) => (
           <label key={option.value} className={sideBySide

@@ -19,12 +19,13 @@ est stocké dans ton navigateur.
   - **Mensuel** — compté × 12 sur l'année
   - **Annuel** — une fois par an
   - **Ponctuel** — une seule fois dans l'année
-- **Catégories** prédéfinies + possibilité d'ajouter tes propres catégories.
+- **Catégories** prédéfinies ou personnalisées, proposées à nouveau pour le même type d’entrée.
 - **Vue « Mois type »** avec le **reste disponible**, les moyennes mensuelles et une liste
   filtrable par type. Les entrées annuelles et ponctuelles sont lissées sur 12 mois.
 - **Vue « Année »** avec le **reste annuel** et le détail des totaux par catégorie.
+  Sélectionne une catégorie pour retrouver ses entrées, puis reviens à la projection sans perdre ton filtre.
 - **Export Markdown** avec les deux résumés, les montants annuels par entrée et les totaux
-  annuels par catégorie.
+  annuels par catégorie. Ce résumé en .md est destiné à la lecture.
 - **Sauvegarde JSON** pour télécharger le budget complet et le restaurer dans
   un autre navigateur. Si un budget existe déjà, l'app propose de le télécharger
   avant de demander confirmation pour le remplacer.
@@ -48,6 +49,17 @@ Les participations et compléments financent les cadeaux d’autres destinataire
 Le retrait d’une personne est confirmé avec un récapitulatif des données concernées.
 Les éditions sont conservées dans le navigateur. Les boutons **Sauvegarder Noël** et
 **Restaurer Noël** permettent de récupérer l’ensemble des éditions avec un fichier JSON.
+
+Le bilan se met à jour quand un autre onglet modifie Noël. Si un formulaire est ouvert,
+ta saisie reste disponible. En cas de conflit, recopie les valeurs que tu souhaites
+conserver avant de fermer et de reprendre sur les données actualisées. Les éditions
+ne sont pas fusionnées automatiquement. Sur un navigateur sans Web Locks, évite
+d’enregistrer dans deux onglets à la fois.
+
+Si les données de Noël sont illisibles, télécharge leur contenu brut avant de restaurer
+une sauvegarde JSON valide ou de réinitialiser toutes les éditions. Ces opérations
+demandent confirmation et laissent le budget personnel intact.
+Voir l’[ADR 0007](docs/adr/0007-persistance-et-recuperation-noel.md).
 
 ## Prérequis
 

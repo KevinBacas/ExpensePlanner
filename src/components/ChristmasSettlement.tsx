@@ -1,19 +1,22 @@
+"use client";
+
 import { formatGiftMoney } from "@/lib/christmas/money";
-import type { ChristmasSettlement as ChristmasSettlementResult } from "@/lib/christmas/settlement";
+import type { SettlementIssue, ChristmasSettlement as ChristmasSettlementResult } from "@/lib/christmas/settlement";
 import type { ChristmasPerson } from "@/lib/christmas/types";
-import { getPersonNames } from "./christmas/ui";
+import { getPersonNames, textAction } from "./christmas/ui";
 
 interface ChristmasSettlementProps {
   settlement: ChristmasSettlementResult;
   people: ChristmasPerson[];
+  onResolve?: (issue: SettlementIssue) => void;
 }
 
-export function ChristmasSettlement({ settlement, people }: ChristmasSettlementProps) {
+export function ChristmasSettlement({ settlement, people, onResolve }: ChristmasSettlementProps) {
   const names = getPersonNames(people);
 
   return (
     <section id="christmas-settlement" aria-labelledby="christmas-settlement-title" className="scroll-mt-4 rounded-2xl border border-budget-line bg-budget-surface p-4 sm:p-6">
-      <h2 id="christmas-settlement-title" className="text-xl font-semibold tracking-tight">Bilan des règlements</h2>
+      <h2 id="christmas-settlement-title" tabIndex={-1} className="text-xl font-semibold tracking-tight">Bilan des règlements</h2>
       {settlement.status === "pending" ? (
         <div className="mt-4 rounded-xl bg-budget-alert p-4 text-sm">
           <p className="font-medium">Complète ces fiches pour calculer les remboursements.</p>
@@ -26,6 +29,14 @@ export function ChristmasSettlement({ settlement, people }: ChristmasSettlementP
                   ? "dépassement à répartir"
                   : "compléments à retirer"}
                 {" · "}{formatGiftMoney(issue.reason !== "unallocated-overrun" ? issue.cents : Math.abs(issue.remainingCents))}
+                {onResolve && <div>
+                  <button type="button" className={`${textAction} underline underline-offset-4`} onClick={() => onResolve(issue)}>
+                    {issue.reason === "funding-anomaly" ? `Retirer l’anomalie de ${issue.kind === "pledge" ? "participation" : "complément"} pour ${names.get(issue.recipientId)}`
+                      : issue.reason === "missing-delivery" ? `Organiser la remise pour ${names.get(issue.recipientId)}`
+                      : issue.remainingCents > 0 ? `Répartir ${formatGiftMoney(issue.remainingCents)} pour ${names.get(issue.recipientId)}`
+                      : `Ajuster les compléments pour ${names.get(issue.recipientId)}`}
+                  </button>
+                </div>}
               </li>
             ))}
           </ul>
@@ -39,11 +50,11 @@ export function ChristmasSettlement({ settlement, people }: ChristmasSettlementP
             ) : (
               <ul className="mt-2 divide-y divide-budget-line">
                 {settlement.reimbursements.map(({ fromId, toId, cents }) => (
-                  <li key={JSON.stringify([fromId, toId])} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                  <li key={JSON.stringify([fromId, toId])} className="flex flex-wrap items-start justify-between gap-3 py-2.5 text-sm">
                     <span className="min-w-0 wrap-anywhere">
                       {names.get(fromId)} <span aria-hidden="true">→</span><span className="sr-only">vers</span> {names.get(toId)}
                     </span>
-                    <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(cents)}</span>
+                    <span className="wrap-anywhere font-semibold tabular-nums">{formatGiftMoney(cents)}</span>
                   </li>
                 ))}
               </ul>
@@ -56,14 +67,14 @@ export function ChristmasSettlement({ settlement, people }: ChristmasSettlementP
             ) : (
               <ul className="mt-2 divide-y divide-budget-line">
                 {settlement.payouts.map(({ recipientId, paidById, method, cents }) => (
-                  <li key={recipientId} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                  <li key={recipientId} className="flex flex-wrap items-start justify-between gap-3 py-2.5 text-sm">
                     <div className="min-w-0 wrap-anywhere">
                       <p className="font-medium">{names.get(recipientId)}</p>
                       <p className="mt-0.5 text-xs text-budget-muted">
                         {method === "envelope" ? "Enveloppe" : "Virement"} · {names.get(paidById)}
                       </p>
                     </div>
-                    <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(cents)}</span>
+                    <span className="wrap-anywhere font-semibold tabular-nums">{formatGiftMoney(cents)}</span>
                   </li>
                 ))}
               </ul>

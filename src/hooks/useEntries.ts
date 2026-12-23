@@ -50,7 +50,7 @@ export function useEntries() {
   return {
     snapshot,
     entries,
-    addEntry: budgetStore.addEntry,
+    addEntry: budgetStore.addEntryWithId,
     removeEntry: budgetStore.removeEntry,
     updateEntry: budgetStore.updateEntry,
     restoreEntries: budgetStore.restoreEntries,

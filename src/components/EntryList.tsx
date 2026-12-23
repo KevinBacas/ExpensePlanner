@@ -1,28 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
 import { BudgetIcon } from "./BudgetIcon";
-import { EntryDialog } from "./EntryDialog";
 import { TYPE_LABELS, TYPE_PLURAL_LABELS } from "@/lib/constants";
 import { formatCurrency, monthlyAverageAmount } from "@/lib/format";
-import type { BudgetStoreSnapshot, BudgetWriteResult } from "@/lib/store";
-import type { BudgetBackupActionsProps } from "./BudgetBackupActions";
-import type { Entry, EntryInput, EntryType, Frequency } from "@/lib/types";
+import type { Entry, EntryType, Frequency } from "@/lib/types";
+
+export type EntryFilter = "all" | EntryType;
+export type CategorySelection = { type: EntryType; category: string };
 
 interface EntryListProps {
+  filter: EntryFilter;
+  onFilter: (filter: EntryFilter) => void;
+  category: CategorySelection | null;
+  onClearCategory: () => void;
   entries: Entry[];
-  snapshot: BudgetStoreSnapshot;
-  onAdd: (data: EntryInput) => Promise<BudgetWriteResult>;
-  onUpdate: (original: Entry, data: EntryInput) => Promise<BudgetWriteResult>;
-  onRemove: (original: Entry) => Promise<BudgetWriteResult>;
-  onRestore: BudgetBackupActionsProps["onRestore"];
-  onReset: BudgetBackupActionsProps["onReset"];
-  onRefresh: () => void;
+  canWrite: boolean;
+  onEdit: (entry: Entry) => void;
 }
 
-type Filter = "all" | EntryType;
-
-const FILTERS: Filter[] = ["all", "income", "expense", "saving"];
+const FILTERS: EntryFilter[] = ["all", "income", "expense", "saving"];
 
 const ENTRY_STYLES: Record<EntryType, { icon: string; sign: string }> = {
   income: { icon: "bg-budget-positive text-budget-income", sign: "+" },
@@ -35,50 +31,27 @@ const ORIGINAL_AMOUNT_PERIOD: Record<Exclude<Frequency, "monthly">, string> = {
   "one-time": "en une fois",
 };
 
-export function EntryList({ entries, snapshot, onAdd, onUpdate, onRemove, onRestore, onReset, onRefresh }: EntryListProps) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const [active, setActive] = useState<Entry | "new" | null>(null);
-  const [status, setStatus] = useState("");
-  const addButton = useRef<HTMLButtonElement>(null);
-  const visible = entries.filter((entry) => filter === "all" || entry.type === filter);
-  const hasEntries = entries.length > 0;
-
-  function reportSuccess(kind: "add" | "update" | "remove", data?: EntryInput) {
-    setStatus(kind === "add" ? "Entrée ajoutée." : kind === "update" ? "Entrée modifiée." : "Entrée supprimée.");
-    if (kind === "remove") setFilter("all");
-    else if (data && filter !== "all" && filter !== data.type) setFilter(data.type);
-  }
-
-  const addEntryButton = (
-    <button
-      ref={addButton}
-      type="button"
-      disabled={!snapshot.canWrite}
-      onClick={() => { setStatus(""); setActive("new"); }}
-      className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover"
-    >
-      <BudgetIcon name="plus" className="size-4" />
-      Ajouter une entrée
-    </button>
-  );
+export function EntryList({ entries, canWrite, filter, onFilter, category, onClearCategory, onEdit }: EntryListProps) {
+  const effectiveFilter = category?.type ?? filter;
+  const visible = entries.filter((entry) => (effectiveFilter === "all" || entry.type === effectiveFilter) &&
+    (!category || entry.category === category.category));
 
   return (
     <section aria-labelledby="entry-heading">
-      <div hidden={!snapshot.hasKnownBudget}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="entry-heading" className="text-2xl font-semibold tracking-[-0.04em]">Entrées du budget</h2>
-        {hasEntries && addEntryButton}
-      </div>
-
+      <h2 id="entry-heading" tabIndex={-1} className="mb-4 text-2xl font-semibold tracking-[-0.04em]">Entrées du budget</h2>
       <div className="overflow-hidden rounded-[1.25rem] border border-budget-line bg-budget-surface">
-        {hasEntries && (
-          <div role="group" aria-label="Filtrer les entrées" className="flex gap-0.5 overflow-x-auto border-b border-budget-line p-2 sm:gap-2 sm:px-5">
+        {category && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-budget-line p-3">
+          <p className="wrap-anywhere text-sm font-semibold">Catégorie · {category.category}</p>
+          <button type="button" onClick={onClearCategory} className="min-h-11 rounded-lg px-3 text-sm text-budget-accent hover:bg-budget-subtle">Toutes les catégories</button>
+        </div>}
+        {!category && (
+          <div role="group" aria-label="Filtrer les entrées" className="flex flex-wrap gap-0.5 border-b border-budget-line p-2 sm:gap-2 sm:px-5">
             {FILTERS.map((type) => (
               <button
                 key={type}
                 type="button"
                 aria-pressed={filter === type}
-                onClick={() => setFilter(type)}
+                onClick={() => onFilter(type)}
                 className="min-h-11 flex-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap text-budget-muted hover:bg-budget-subtle hover:text-budget-ink focus-visible:-outline-offset-2 aria-pressed:bg-budget-subtle aria-pressed:font-semibold aria-pressed:text-budget-ink sm:flex-none sm:px-3 sm:text-sm"
               >
                 {type === "all" ? "Toutes" : TYPE_PLURAL_LABELS[type]}
@@ -96,9 +69,10 @@ export function EntryList({ entries, snapshot, onAdd, onUpdate, onRemove, onRest
               return (
                 <li key={entry.id} className="[content-visibility:auto] [contain-intrinsic-block-size:auto_68px]">
                   <button
+                    id={`budget-entry-${entry.id}`}
                     type="button"
-                    disabled={!snapshot.canWrite}
-                    onClick={() => { setStatus(""); setActive(entry); }}
+                    disabled={!canWrite}
+                    onClick={() => onEdit(entry)}
                     className="grid min-h-17 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2.5 text-left hover:bg-budget-subtle focus-visible:-outline-offset-2 min-[28rem]:grid-cols-[auto_minmax(0,1fr)_fit-content(45%)_auto] sm:gap-x-4 sm:px-5"
                   >
                     <span className={`col-start-1 row-span-2 row-start-1 grid size-8 place-items-center self-start rounded-lg min-[28rem]:row-span-1 min-[28rem]:self-center sm:size-10 sm:rounded-xl ${icon}`}>
@@ -132,37 +106,10 @@ export function EntryList({ entries, snapshot, onAdd, onUpdate, onRemove, onRest
               );
             })}
           </ul>
-        ) : hasEntries ? (
-          <p className="px-5 py-9 text-center text-sm text-budget-muted">Aucune entrée de ce type.</p>
         ) : (
-          <div className="px-5 py-9 text-center sm:py-11">
-            <p className="font-semibold">Ton budget est vide</p>
-            <p className="mt-1 mb-4 text-sm text-budget-muted">Commence par un revenu, une dépense ou une épargne.</p>
-            {addEntryButton}
-          </div>
+          <p className="px-5 py-9 text-center text-sm text-budget-muted">Aucune entrée de ce type.</p>
         )}
       </div>
-
-      </div>
-      <p role="status" className="sr-only">{status}</p>
-      {active !== null && (
-        <EntryDialog
-          entry={active === "new" ? undefined : active}
-          initialType={filter === "all" ? "expense" : filter}
-          snapshot={snapshot}
-          onAdd={onAdd}
-          onUpdate={onUpdate}
-          onRemove={onRemove}
-          onRestore={onRestore}
-          onReset={onReset}
-          onRefresh={onRefresh}
-          onSuccess={reportSuccess}
-          onClose={(restoreAddFocus) => {
-            setActive(null);
-            if (restoreAddFocus) requestAnimationFrame(() => addButton.current?.focus());
-          }}
-        />
-      )}
     </section>
   );
 }

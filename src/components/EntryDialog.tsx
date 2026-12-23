@@ -18,7 +18,7 @@ interface EntryDialogProps {
   onRestore: BudgetBackupActionsProps["onRestore"];
   onReset: BudgetBackupActionsProps["onReset"];
   onRefresh: () => void;
-  onSuccess: (kind: "add" | "update" | "remove", data?: EntryInput) => void;
+  onSuccess: (kind: "add" | "update" | "remove", data?: EntryInput, id?: string) => void;
   onClose: (restoreAddFocus: boolean) => void;
 }
 
@@ -79,7 +79,9 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
       const result = await operation();
       if (result.status === "saved" || result.status === "unchanged") {
         fallbackFocus.current = kind === "remove" || kind === "add" || !!draft && !!entry && draft.type !== entry.type;
-        if (result.status === "saved") onSuccess(kind, draft);
+        if (result.status === "saved") {
+          onSuccess(kind, draft, kind === "remove" ? undefined : kind === "add" ? result.entryId : entry?.id);
+        }
         dialog.current?.close();
       } else if (result.status === "conflict" && draft) {
         setConflict({ current: result.current, draft, operation: kind === "remove" ? "remove" : "update" });
@@ -118,20 +120,20 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
   return <dialog ref={dialog} aria-labelledby="entry-dialog-title"
     onCancel={(event) => { event.preventDefault(); requestClose(); }}
     onClose={() => { if (!dialog.current?.open) onClose(fallbackFocus.current); }}
-    className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-5 text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7">
-    <div className="mb-5 flex items-center justify-between gap-3">
+    className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] min-w-0 max-w-lg wrap-anywhere overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-[min(5vw,1.25rem)] text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7">
+    <div className="mb-5 flex items-start justify-between gap-2">
       <h2 ref={heading} id="entry-dialog-title" tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-none">
         {screen === "delete" ? "Supprimer l’entrée ?" : screen === "discard" ? "Abandonner la modification ?" :
           screen === "conflict" ? "Conflit de modification" : entry ? "Modifier l’entrée" : "Ajouter une entrée"}
       </h2>
       <button type="button" aria-label="Fermer" disabled={busy} onClick={requestClose}
-        className="grid size-11 shrink-0 place-items-center rounded-lg text-budget-muted hover:bg-budget-subtle">
-        <BudgetIcon name="close" className="size-5" />
+        className="grid size-[44px] shrink-0 place-items-center rounded-lg text-budget-muted hover:bg-budget-subtle">
+        <BudgetIcon name="close" className="size-[22px]" />
       </button>
     </div>
 
     <div hidden={screen !== "form"}>
-      <EntryForm entry={entry} initialType={initialType} busy={busy} canWrite={canEdit}
+      <EntryForm entry={entry} entries={snapshot.entries} initialType={initialType} busy={busy} canWrite={canEdit}
         onDirtyChange={setDirty} onSubmit={save} onCancel={requestClose}
         onRequestRemove={entry ? () => { setError(""); setScreen("delete"); } : undefined} />
     </div>

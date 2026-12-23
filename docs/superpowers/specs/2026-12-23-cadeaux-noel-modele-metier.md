@@ -2,6 +2,8 @@
 
 **Statut** — conception et validation d'ensemble confirmées par le propriétaire le 23 décembre 2026.
 
+**Complément du 23 décembre 2026** — L’[ADR 0007](../../adr/0007-persistance-et-recuperation-noel.md) précise désormais les contrôles entre onglets et la protection des saisies. Il étend la récupération initialement limitée à une sauvegarde valide en autorisant le téléchargement des données brutes et la réinitialisation confirmée des éditions illisibles. Les règles de financement et de retrait restent inchangées.
+
 ## Objectif
 
 Concentrer les mutations de l'Édition de Noël, l'éligibilité des rôles et les règles d'intégrité dans un module métier testable, partagé par les formulaires et les opérations sur les données. Préserver les avances réellement saisies, la préparation des règlements et la compatibilité des éditions existantes.

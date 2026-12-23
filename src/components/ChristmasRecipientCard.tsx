@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatGiftMoney } from "@/lib/christmas/money";
-import { getPurchaseTotal, getRecipientTotals } from "@/lib/christmas/settlement";
+import { getPurchaseTotal, getRecipientTotals, type SettlementIssue } from "@/lib/christmas/settlement";
 import { getEligiblePeople, getFundingAnomalies, type ChristmasCommand } from "@/lib/christmas/edition";
 import type { ChristmasEdition } from "@/lib/christmas/types";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasPerson, ChristmasRecipient } from "@/lib/christmas/types";
+import { BudgetIcon } from "./BudgetIcon";
 import { ChristmasFormDialog } from "./christmas/ChristmasFormDialog";
 import { ChristmasRecipientEditor, type RecipientEdit } from "./christmas/ChristmasRecipientEditor";
 import { getPersonNames, getWriteError, secondaryAction, textAction } from "./christmas/ui";
@@ -15,11 +16,19 @@ interface ChristmasRecipientCardProps {
   recipient: ChristmasRecipient;
   people: ChristmasPerson[];
   edition: ChristmasEdition;
-  onCommand: (command: ChristmasCommand) => ChristmasWriteResult;
+  onCommand: (command: ChristmasCommand, expectedEdition?: ChristmasEdition) => ChristmasWriteResult;
   onAddPerson: () => void;
+  resolution?: SettlementIssue | null;
+  onReturnToSettlement?: () => void;
 }
 
-export function ChristmasRecipientCard({ recipient, people, edition, onCommand, onAddPerson }: ChristmasRecipientCardProps) {
+export function ChristmasRecipientCard({ recipient, people, edition, onCommand, onAddPerson, resolution, onReturnToSettlement }: ChristmasRecipientCardProps) {
+  const card = useRef<HTMLElement>(null);
+  const [openedEdition, setOpenedEdition] = useState(edition);
+  function openDialog(next: NonNullable<typeof dialog>) {
+    setOpenedEdition(edition);
+    setDialog(next);
+  }
   const headingId = useId();
   const names = getPersonNames(people);
   const name = names.get(recipient.personId);
@@ -31,18 +40,40 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
   const canChooseDelivery = getEligiblePeople(edition, "delivery", recipient.personId).length > 0;
 
   const anomalies = getFundingAnomalies(edition).filter(a => a.recipientId === recipient.personId);
+  useEffect(() => {
+    if (!resolution) return;
+    const frame = requestAnimationFrame(() => {
+      const target = card.current?.querySelector<HTMLElement>("[data-resolution-target]");
+      if (!document.querySelector("dialog[open]")) target?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [resolution, people.length]);
+
+  const canAddOverrun = getEligiblePeople(edition, "overrun", recipient.personId).length > 0;
+  const needsPerson = people.length < 2 && unallocatedOverrun > 0;
+  const resolvingOverrun = resolution?.reason === "unallocated-overrun" && unallocatedOverrun !== 0;
+  const allocating = resolvingOverrun && unallocatedOverrun > 0;
+  const adjustExisting = resolvingOverrun && !needsPerson && (!allocating || !canAddOverrun);
+  const resolveOverrunRow = adjustExisting
+    ? recipient.overrunShares.find(row => row.personId !== recipient.personId)?.personId : undefined;
+  const resolveHistorical = adjustExisting && !resolveOverrunRow;
+
+  function commandFromDialog(command: ChristmasCommand) {
+    return onCommand(command, openedEdition);
+  }
+
   function removePurchase(purchaseId: string): string | null {
-    const result = onCommand({ type: "remove-purchase", recipientId: recipient.personId, purchaseId });
+    const result = commandFromDialog({ type: "remove-purchase", recipientId: recipient.personId, purchaseId });
     return result === "saved" ? null : getWriteError(result);
   }
 
   return (
-    <article aria-labelledby={headingId} className="rounded-2xl border border-budget-line bg-budget-surface p-4 sm:p-6">
-      <div className="flex items-start justify-between gap-2">
+    <article ref={card} aria-labelledby={headingId} className="rounded-2xl border border-budget-line bg-budget-surface p-4 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 id={headingId} className="wrap-anywhere pt-1.5 text-xl font-semibold tracking-tight">{name}</h3>
-        <button type="button" className={`${textAction} shrink-0`} aria-label={`Retirer le destinataire ${name}`} onClick={() => setDialog({ kind: "remove" })}>Retirer</button>
+        <button type="button" className={`${textAction} shrink-0`} aria-label={`Retirer le destinataire ${name}`} onClick={() => openDialog({ kind: "remove" })}>Retirer</button>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
         <div className="min-w-0 rounded-xl bg-budget-subtle p-3">
           <dt className="text-sm text-budget-muted">Budget prévu</dt>
           <dd className="wrap-anywhere text-lg font-semibold tabular-nums">{formatGiftMoney(plannedCents)}</dd>
@@ -51,7 +82,7 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
           <dt className="text-sm text-budget-muted">Achats avancés</dt>
           <dd className="wrap-anywhere text-lg font-semibold tabular-nums">{formatGiftMoney(spentCents)}</dd>
         </div>
-        <div className={`col-span-2 min-w-0 rounded-xl p-3 sm:col-span-1 ${overrunCents > 0 ? "bg-budget-expense-tint" : "bg-budget-positive"}`}>
+        <div className={`min-w-0 rounded-xl p-3 ${overrunCents > 0 ? "bg-budget-expense-tint" : "bg-budget-positive"}`}>
           <dt className="text-sm text-budget-muted">{overrunCents > 0 ? "Dépassement" : "Reste à offrir"}</dt>
           <dd className="wrap-anywhere text-lg font-semibold tabular-nums">{formatGiftMoney(overrunCents || remainderCents)}</dd>
         </div>
@@ -61,17 +92,17 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold">Participations prévues</h4>
             {getEligiblePeople(edition, "pledge", recipient.personId).length > 0 && (
-              <button type="button" className={secondaryAction} onClick={() => setDialog({ kind: "pledge" })}>Ajouter une participation</button>
+              <button type="button" className={secondaryAction} aria-label={`Ajouter une participation pour ${name}`} onClick={() => openDialog({ kind: "pledge" })}>Ajouter une participation</button>
             )}
           </div>
           {recipient.pledges.length === 0 ? <p className="mt-2 text-sm text-budget-muted">Aucune participation prévue.</p> : (
             <ul className="mt-2 divide-y divide-budget-line">
               {recipient.pledges.map((row) => (
                 <li key={row.personId}>
-                  <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => { if (row.personId !== recipient.personId) setDialog({ kind: "pledge", row }); }} disabled={row.personId === recipient.personId}>
+                  <button type="button" aria-label={`Modifier la participation de ${names.get(row.personId)} pour ${name}, ${formatGiftMoney(row.cents)}`} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => { if (row.personId !== recipient.personId) openDialog({ kind: "pledge", row }); }} disabled={row.personId === recipient.personId}>
                     <span className="min-w-0 wrap-anywhere">{names.get(row.personId)}</span>
-                    <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(row.cents)}</span>
-                    <span className="sr-only">Modifier la participation</span>
+                    <span className="wrap-anywhere font-semibold tabular-nums">{formatGiftMoney(row.cents)}</span>
+                    {row.personId !== recipient.personId && <BudgetIcon name="edit" className="size-4 shrink-0 text-budget-muted" />}
                   </button>
                 </li>
               ))}
@@ -81,13 +112,13 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
         <section>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold">Achats</h4>
-            <button type="button" className={secondaryAction} onClick={() => setDialog({ kind: "purchase" })}>Ajouter un achat</button>
+            <button type="button" className={secondaryAction} aria-label={`Ajouter un achat pour ${name}`} onClick={() => openDialog({ kind: "purchase" })}>Ajouter un achat</button>
           </div>
           {recipient.purchases.length === 0 ? <p className="mt-2 text-sm text-budget-muted">Aucun achat saisi.</p> : (
             <ul className="mt-2 divide-y divide-budget-line">
               {recipient.purchases.map((purchase) => (
-                <li key={purchase.id} className="flex items-center gap-1">
-                  <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => setDialog({ kind: "purchase", purchase })}>
+                <li key={purchase.id} className="flex flex-wrap items-center gap-1">
+                  <button type="button" aria-label={`Modifier l’achat ${purchase.label} pour ${name}, ${formatGiftMoney(getPurchaseTotal(purchase))}`} className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => openDialog({ kind: "purchase", purchase })}>
                     <span className="min-w-0 wrap-anywhere">
                       <span className="block font-medium">{purchase.label}</span>
                       {purchase.payments.length === 1 ? (
@@ -96,10 +127,10 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
                         <span key={personId} className="block text-xs text-budget-muted">{names.get(personId)} · {formatGiftMoney(cents)}</span>
                       ))}
                     </span>
-                    <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(getPurchaseTotal(purchase))}</span>
-                    <span className="sr-only">Modifier l’achat</span>
+                    <span className="wrap-anywhere font-semibold tabular-nums">{formatGiftMoney(getPurchaseTotal(purchase))}</span>
+                    <BudgetIcon name="edit" className="size-4 shrink-0 text-budget-muted" />
                   </button>
-                  <button type="button" className={textAction} aria-label={`Retirer l’achat ${purchase.label}`} onClick={() => setDialog({ kind: "remove-purchase", purchaseId: purchase.id })}>Retirer</button>
+                  <button type="button" className={textAction} aria-label={`Retirer l’achat ${purchase.label} pour ${name}`} onClick={() => openDialog({ kind: "remove-purchase", purchaseId: purchase.id })}>Retirer</button>
                 </li>
               ))}
             </ul>
@@ -117,11 +148,13 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
                 : "Ajoute une autre personne pour organiser la remise."}
             </p>
           </div>
-          <button type="button" className={secondaryAction} onClick={() => {
-            if (canChooseDelivery) setDialog({ kind: "delivery" });
+          <button type="button" data-resolution-target={resolution?.reason === "missing-delivery" ? true : undefined}
+            aria-label={`${delivery ? "Modifier la remise" : canChooseDelivery ? "Organiser la remise" : "Ajouter une personne"} pour ${name}`}
+            className={secondaryAction} onClick={() => {
+            if (canChooseDelivery) openDialog({ kind: "delivery" });
             else onAddPerson();
           }}>
-            {delivery ? "Modifier la remise" : canChooseDelivery ? "Choisir la remise" : "Ajouter une personne"}
+            {delivery ? "Modifier la remise" : canChooseDelivery ? "Organiser la remise" : "Ajouter une personne"}
           </button>
         </section>
       )}
@@ -136,17 +169,26 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
                   : `${formatGiftMoney(-unallocatedOverrun)} à retirer des compléments.`}
               </p>
             </div>
-            {overrunCents > 0 && getEligiblePeople(edition, "overrun", recipient.personId).length > 0 && (
-              <button type="button" className={secondaryAction} onClick={() => setDialog({ kind: "overrun" })}>Ajouter un complément</button>
+            {overrunCents > 0 && canAddOverrun && (
+              <button type="button" data-resolution-target={allocating ? true : undefined}
+                aria-label={allocating
+                  ? `Répartir ${formatGiftMoney(unallocatedOverrun)} pour ${name}` : `Ajouter un complément pour ${name}`} className={secondaryAction}
+                onClick={() => openDialog({ kind: "overrun" })}>{allocating
+                  ? `Répartir ${formatGiftMoney(unallocatedOverrun)}` : "Ajouter un complément"}</button>
+            )}
+            {needsPerson && (
+              <button type="button" data-resolution-target={allocating || undefined} aria-label={`Ajouter une personne pour ${name}`} className={secondaryAction} onClick={onAddPerson}>Ajouter une personne</button>
             )}
           </div>
           <ul className="mt-2 divide-y divide-budget-line">
             {recipient.overrunShares.map((row) => (
               <li key={row.personId}>
-                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => { if (row.personId !== recipient.personId) setDialog({ kind: "overrun", row }); }} disabled={row.personId === recipient.personId}>
+                <button type="button" data-resolution-target={resolution?.reason === "unallocated-overrun" && resolveOverrunRow === row.personId ? true : undefined}
+                  aria-label={`Modifier le complément de ${names.get(row.personId)} pour ${name}, ${formatGiftMoney(row.cents)}`}
+                  className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => { if (row.personId !== recipient.personId) openDialog({ kind: "overrun", row }); }} disabled={row.personId === recipient.personId}>
                   <span className="min-w-0 wrap-anywhere">{names.get(row.personId)}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(row.cents)}</span>
-                  <span className="sr-only">Modifier le complément</span>
+                  <span className="wrap-anywhere font-semibold tabular-nums">{formatGiftMoney(row.cents)}</span>
+                  {row.personId !== recipient.personId && <BudgetIcon name="edit" className="size-4 shrink-0 text-budget-muted" />}
                 </button>
               </li>
             ))}
@@ -159,16 +201,19 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
           <p className="mt-1">Ce destinataire finance son propre cadeau. Retire chaque ligne pour préparer le bilan.</p>
           {anomalies.map(a => <div key={a.kind} className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span>{a.kind === "pledge" ? "Participation prévue" : "Complément"} · {formatGiftMoney(a.cents)}</span>
-            <button type="button" className={textAction} onClick={() => setDialog({ kind: "remove-anomaly", fundingKind: a.kind })}>
+            <button type="button" data-resolution-target={(resolution?.reason === "funding-anomaly" && resolution.kind === a.kind) || (resolveHistorical && a.kind === "overrun") || undefined}
+              aria-label={`Retirer ${a.kind === "pledge" ? "la participation historique" : "le complément historique"} pour ${name}`}
+              className={textAction} onClick={() => openDialog({ kind: "remove-anomaly", fundingKind: a.kind })}>
               {a.kind === "pledge" ? "Retirer la participation historique" : "Retirer le complément historique"}
             </button>
           </div>)}
         </section>
       )}
+      {resolution && onReturnToSettlement && <button type="button" className={`mt-3 underline ${textAction}`} onClick={onReturnToSettlement}>Retour au bilan</button>}
       {dialog?.kind === "remove-anomaly" ? (
         <ChristmasFormDialog title="Retirer cette anomalie ?" destructive submitLabel="Retirer la ligne" onClose={() => setDialog(null)}
           onSubmit={() => {
-            const result = onCommand({ type: "remove-anomaly", recipientId: recipient.personId, kind: dialog.fundingKind });
+            const result = commandFromDialog({ type: "remove-anomaly", recipientId: recipient.personId, kind: dialog.fundingKind });
             return result === "saved" ? null : getWriteError(result);
           }}>
           <p className="text-sm">Cette ligne historique sera retirée de la fiche.</p>
@@ -180,7 +225,7 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
           submitLabel="Retirer la fiche"
           onClose={() => setDialog(null)}
           onSubmit={() => {
-            const result = onCommand({ type: "remove-recipient", recipientId: recipient.personId });
+            const result = commandFromDialog({ type: "remove-recipient", recipientId: recipient.personId });
             return result === "saved" ? null : getWriteError(result);
           }}
         >
@@ -197,7 +242,7 @@ export function ChristmasRecipientCard({ recipient, people, edition, onCommand, 
           <p className="wrap-anywhere text-sm text-budget-muted">{recipient.purchases.find(({ id }) => id === dialog.purchaseId)?.label} sera retiré de cette fiche.</p>
         </ChristmasFormDialog>
       ) : dialog && (
-        <ChristmasRecipientEditor edit={dialog} recipient={recipient} edition={edition} onCommand={onCommand} onClose={() => setDialog(null)} />
+        <ChristmasRecipientEditor edit={dialog} recipient={recipient} edition={edition} onCommand={commandFromDialog} onClose={() => setDialog(null)} />
       )}
     </article>
   );

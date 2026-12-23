@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { parseEuroCents } from "@/lib/christmas/money";
 import { getEligiblePeople, type ChristmasCommand } from "@/lib/christmas/edition";
 import { createLocalId } from "@/lib/id";
@@ -26,20 +27,26 @@ interface ChristmasRecipientEditorProps {
 const moneyError = "Saisis un montant en euros avec deux décimales au maximum.";
 
 export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, onClose }: ChristmasRecipientEditorProps) {
+  const [errorBuyer, setErrorBuyer] = useState<{ id: string } | null>(null);
   const people = edition.people;
   const names = getPersonNames(people);
   const title = {
-    pledge: "Participation prévue",
-    overrun: "Participation au dépassement",
-    purchase: "Achat avancé",
-    delivery: "Remettre le reste à offrir",
-  }[edit.kind];
+    pledge: "Participation prévue pour",
+    overrun: "Complément pour",
+    purchase: "Achat pour",
+    delivery: "Remise du reste à offrir à",
+  }[edit.kind] + " " + names.get(recipient.personId);
 
   function submit(form: FormData): string | null {
     const personId = String(form.get("person") ?? "");
     let command: ChristmasCommand;
     const recipientId = recipient.personId;
 
+    if (form.get("action") === "remove" && (edit.kind === "pledge" || edit.kind === "overrun") && edit.row) {
+      const result = onCommand({ type: edit.kind === "pledge" ? "set-pledge" : "set-overrun",
+        recipientId, personId: edit.row.personId, cents: 0 });
+      return result === "saved" ? null : getWriteError(result);
+    }
     switch (edit.kind) {
       case "purchase": {
         const label = String(form.get("label") ?? "").trim();
@@ -50,7 +57,8 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
         for (const buyer of buyers) {
           const paid = parseEuroCents(String(form.get(`payment:${buyer}`) ?? ""));
           if (paid === null || paid === 0) {
-            return `Saisis un montant supérieur à 0 € pour ${names.get(buyer)}, avec deux décimales au maximum.`;
+            setErrorBuyer({ id: buyer });
+            return "Corrige le montant indiqué avant d’enregistrer.";
           }
           payments.push({ personId: buyer, cents: paid });
         }
@@ -88,7 +96,8 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
   const fixedParticipant = (edit.kind === "pledge" || edit.kind === "overrun") && edit.row;
 
   return (
-    <ChristmasFormDialog title={title} onClose={onClose} onSubmit={submit}>
+    <ChristmasFormDialog title={title} onClose={onClose} onSubmit={submit}
+      removeLabel={fixedParticipant ? edit.kind === "pledge" ? "Retirer la participation" : "Retirer le complément" : undefined}>
       {edit.kind === "purchase" && (
         <label className={fieldLabel}>
           Libellé de l’achat
@@ -105,7 +114,7 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
         />
       )}
       {edit.kind === "purchase" ? (
-        <ChristmasPurchasePayments options={options} payments={edit.purchase?.payments ?? []} />
+        <ChristmasPurchasePayments options={options} payments={edit.purchase?.payments ?? []} errorBuyer={errorBuyer} />
       ) : fixedParticipant ? (
         <p className="wrap-anywhere text-sm font-medium">{names.get(fixedParticipant.personId)}</p>
       ) : (

@@ -36,11 +36,11 @@ export function ExportMarkdownButton({
     <button
       type="button"
       onClick={handleExport}
-      aria-label="Exporter en Markdown"
+      aria-label="Exporter un résumé (.md) en Markdown"
       className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-budget-muted hover:bg-budget-subtle hover:text-budget-ink sm:px-3"
     >
       <BudgetIcon name="download" className="size-4" />
-      Exporter
+      Exporter un résumé (.md)
     </button>
   );
 }

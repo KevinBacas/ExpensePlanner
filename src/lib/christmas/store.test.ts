@@ -48,12 +48,12 @@ test("preserves earlier data on failed and stale writes", () => {
   const localStorage = storage();
   const writer = createChristmasStore(() => localStorage);
   const oldWriter = createChristmasStore(() => localStorage);
-  oldWriter.getSnapshot();
+  const stale = oldWriter.getSnapshot();
   assert.equal(writer.saveEdition(edition()), "saved");
   const previous = writer.getSnapshot();
   const previousValue = localStorage.getItem(CHRISTMAS_STORAGE_KEY);
-  assert.equal(oldWriter.saveEdition(edition(2027)), "changed");
-  assert.equal(oldWriter.restore([edition(2027)]), "changed");
+  assert.equal(oldWriter.saveEdition(edition(2027), stale), "changed");
+  assert.equal(oldWriter.restore([edition(2027)], stale), "changed");
   localStorage.failWrites();
   assert.equal(writer.saveEdition(edition(2027)), "failed");
   assert.equal(writer.restore([edition(2027)]), "failed");
@@ -161,4 +161,50 @@ test("dormant delivery is normalized in memory without a read write", () => {
   localStorage.failWrites();
   assert.equal(writer.saveEdition(writer.getSnapshot().editions[0]), "failed");
   assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), raw);
+});
+
+test("refreshes external changes, invalid data and storage clear without rewriting", () => {
+  const localStorage = storage();
+  const store = createChristmasStore(() => localStorage);
+  const initial = store.getSnapshot();
+  let notifications = 0;
+  const unsubscribe = store.subscribe(() => { notifications++; });
+  const raw = serializeChristmasBackup([edition()]);
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, raw);
+  assert.notEqual(store.refresh(), initial);
+  assert.deepEqual(store.getSnapshot().editions, [edition()]);
+  assert.equal(store.saveEdition(edition(2027), initial), "changed");
+  const valid = store.getSnapshot();
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, '{ "broken":');
+  assert.equal(store.refresh().status, "invalid");
+  assert.equal(store.getRawData(), '{ "broken":');
+  assert.equal(store.restore([], valid), "changed");
+  assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), '{ "broken":');
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, "");
+  assert.equal(store.refresh().status, "invalid");
+  assert.equal(store.getRawData(), "");
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, serializeChristmasBackup([]));
+  assert.equal(store.refresh().status, "ready");
+  assert.ok(notifications >= 4);
+  unsubscribe();
+});
+
+test("retries inaccessible storage and rejects stale recovery confirmations", () => {
+  const localStorage = storage();
+  let accessible = false;
+  const store = createChristmasStore(() => {
+    if (!accessible) throw new Error("Blocked");
+    return localStorage;
+  });
+  assert.equal(store.getSnapshot().status, "unavailable");
+  assert.equal(store.restore([]), "failed");
+  accessible = true;
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, "broken");
+  const invalid = store.refresh();
+  assert.equal(invalid.status, "invalid");
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, "another broken value");
+  assert.equal(store.restore([], invalid), "changed");
+  assert.equal(store.getRawData(), "another broken value");
+  assert.equal(store.restore([], store.getSnapshot()), "saved");
+  assert.deepEqual(store.getSnapshot().editions, []);
 });
