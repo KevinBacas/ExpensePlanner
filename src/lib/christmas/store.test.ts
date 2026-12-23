@@ -126,3 +126,39 @@ test("rejects a purchase without payments or with the same buyer twice", () => {
   purchase.payments = [{ personId: "papa", cents: 900 }, { personId: "papa", cents: 600 }];
   assert.throws(() => parseChristmasBackup(serializeChristmasBackup([updated])));
 });
+
+test("keeps historical funding on load and unrelated writes, rejects changed self funding", () => {
+  const localStorage = storage();
+  const legacy = edition();
+  legacy.recipients[0].pledges.push({ personId: "lea", cents: 100 });
+  legacy.recipients[0].overrunShares.push({ personId: "lea", cents: 200 });
+  const raw = serializeChristmasBackup([legacy]);
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, raw);
+  const writer = createChristmasStore(() => localStorage);
+  assert.deepEqual(writer.getSnapshot().editions, [legacy]);
+  assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), raw);
+  const renamed = structuredClone(legacy);
+  renamed.people[0].name = "Père";
+  assert.equal(writer.saveEdition(renamed), "saved");
+  const invalid = structuredClone(renamed);
+  invalid.recipients[0].pledges[1].cents++;
+  assert.equal(writer.saveEdition(invalid), "invalid");
+  const corrected = structuredClone(renamed);
+  corrected.recipients[0].pledges.pop();
+  assert.equal(writer.saveEdition(corrected), "saved");
+  assert.equal(writer.saveEdition(renamed), "invalid");
+});
+
+test("dormant delivery is normalized in memory without a read write", () => {
+  const localStorage = storage();
+  const old = edition();
+  old.recipients[0].purchases[0].payments[0].cents = 2500;
+  const raw = serializeChristmasBackup([old]);
+  localStorage.setItem(CHRISTMAS_STORAGE_KEY, raw);
+  const writer = createChristmasStore(() => localStorage);
+  assert.equal(writer.getSnapshot().editions[0].recipients[0].delivery, null);
+  assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), raw);
+  localStorage.failWrites();
+  assert.equal(writer.saveEdition(writer.getSnapshot().editions[0]), "failed");
+  assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), raw);
+});

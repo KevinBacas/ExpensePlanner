@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
-import { parseChristmasBackup, serializeChristmasBackup } from "@/lib/christmas/backup";
+import { parseChristmasBackup } from "@/lib/christmas/backup";
 import type { ChristmasStoreSnapshot, ChristmasWriteResult } from "@/lib/christmas/store";
+import { getFundingAnomalies } from "@/lib/christmas/edition";
 import type { ChristmasEdition } from "@/lib/christmas/types";
-import { downloadTextFile } from "@/lib/download";
 import { ChristmasFormDialog } from "./christmas/ChristmasFormDialog";
-import { getWriteError, secondaryAction, textAction } from "./christmas/ui";
+import { downloadChristmasEditions, getWriteError, secondaryAction, textAction } from "./christmas/ui";
 
 interface ChristmasBackupActionsProps {
   snapshot: ChristmasStoreSnapshot;
@@ -23,14 +23,7 @@ export function ChristmasBackupActions({ snapshot, onRestore }: ChristmasBackupA
   const replacing = canDownload || snapshot.status === "invalid";
 
   function download() {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    downloadTextFile(
-      serializeChristmasBackup(snapshot.editions),
-      "application/json;charset=utf-8",
-      `cadeaux-noel-${now.getFullYear()}-${month}-${day}.json`,
-    );
+    downloadChristmasEditions(snapshot.editions);
   }
 
   async function readBackup(event: ChangeEvent<HTMLInputElement>) {
@@ -75,6 +68,9 @@ export function ChristmasBackupActions({ snapshot, onRestore }: ChristmasBackupA
           }}
         >
           <p className="text-sm text-budget-muted">Ce fichier contient {pending.length} {pending.length === 1 ? "édition" : "éditions"}.</p>
+          {pending.filter(e => getFundingAnomalies(e).length > 0).map(e => (
+            <p key={e.year} className="text-sm text-budget-muted">Noël {e.year} contient {getFundingAnomalies(e).length} anomalie(s) de financement à corriger. Les lignes seront conservées.</p>
+          ))}
           {replacing && <p className="text-sm text-budget-muted">La restauration remplacera les données de Noël de ce navigateur.</p>}
           {canDownload && <button type="button" className={textAction} onClick={download}>Télécharger les éditions actuelles</button>}
         </ChristmasFormDialog>

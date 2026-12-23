@@ -1,3 +1,4 @@
+import { getFundingAnomalies, type FundingKind } from "./funding";
 import type { ChristmasEdition, ChristmasRecipient, GiftDelivery, GiftPurchase } from "./types";
 
 export interface RecipientTotals {
@@ -13,6 +14,7 @@ interface SettlementIssueAmount {
 }
 
 export type SettlementIssue = SettlementIssueAmount & (
+  | { reason: "funding-anomaly"; kind: FundingKind }
   | { reason: "missing-delivery" }
   | { reason: "unallocated-overrun"; remainingCents: number }
 );
@@ -85,6 +87,9 @@ export function buildChristmasSettlement(edition: ChristmasEdition): ChristmasSe
   const balances = new Map(edition.people.map(({ id }) => [id, 0]));
   const issues: SettlementIssue[] = [];
   const payouts: GiftPayout[] = [];
+  for (const anomaly of getFundingAnomalies(edition)) {
+    issues.push({ recipientId: anomaly.recipientId, reason: "funding-anomaly", kind: anomaly.kind, cents: anomaly.cents });
+  }
 
   function addToBalance(personId: string, cents: number) {
     balances.set(personId, (balances.get(personId) ?? 0) + cents);

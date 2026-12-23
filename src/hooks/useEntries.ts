@@ -1,17 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
-import {
-  addEntryToStore,
-  getServerSnapshot,
-  getSnapshot,
-  hasPersistenceFailed,
-  removeEntryFromStore,
-  restoreEntriesInStore,
-  subscribe,
-  updateEntryInStore,
-} from "@/lib/store";
-import { createLocalId } from "@/lib/id";
+import { useMemo, useSyncExternalStore } from "react";
+import { budgetStore, getBudgetServerSnapshot } from "@/lib/store";
 import { annualAmount } from "@/lib/format";
 import { buildBudgetSummaries } from "@/lib/summary";
 import type {
@@ -39,36 +29,12 @@ function buildCategoryTotals(
 }
 
 export function useEntries() {
-  const entries = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot,
+  const snapshot = useSyncExternalStore(
+    budgetStore.subscribe,
+    budgetStore.getSnapshot,
+    getBudgetServerSnapshot,
   );
-
-  // Passe à true après l'hydratation, une fois le store lu côté client.
-  const loaded = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
-
-  const persistenceFailed = useSyncExternalStore(subscribe, hasPersistenceFailed, () => false);
-
-  const addEntry = useCallback((data: NewEntry) => {
-    addEntryToStore({
-      id: createLocalId(),
-      createdAt: Date.now(),
-      ...data,
-    });
-  }, []);
-
-  const removeEntry = useCallback((id: string) => {
-    removeEntryFromStore(id);
-  }, []);
-
-  const updateEntry = useCallback((id: string, data: EntryInput) => {
-    updateEntryInStore(id, data);
-  }, []);
+  const { entries } = snapshot;
 
   const { monthlySummary, annualSummary } = useMemo(() => buildBudgetSummaries(entries), [entries]);
 
@@ -82,13 +48,14 @@ export function useEntries() {
   );
 
   return {
-    loaded,
+    snapshot,
     entries,
-    addEntry,
-    removeEntry,
-    updateEntry,
-    restoreEntries: restoreEntriesInStore,
-    persistenceFailed,
+    addEntry: budgetStore.addEntry,
+    removeEntry: budgetStore.removeEntry,
+    updateEntry: budgetStore.updateEntry,
+    restoreEntries: budgetStore.restoreEntries,
+    resetBudget: budgetStore.resetBudget,
+    refresh: budgetStore.refresh,
     monthlySummary,
     annualSummary,
     annualCategoryTotals,

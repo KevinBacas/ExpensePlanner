@@ -5,13 +5,19 @@ import { BudgetIcon } from "./BudgetIcon";
 import { EntryDialog } from "./EntryDialog";
 import { TYPE_LABELS, TYPE_PLURAL_LABELS } from "@/lib/constants";
 import { formatCurrency, monthlyAverageAmount } from "@/lib/format";
+import type { BudgetStoreSnapshot, BudgetWriteResult } from "@/lib/store";
+import type { BudgetBackupActionsProps } from "./BudgetBackupActions";
 import type { Entry, EntryInput, EntryType, Frequency } from "@/lib/types";
 
 interface EntryListProps {
   entries: Entry[];
-  onAdd: (data: EntryInput) => void;
-  onUpdate: (id: string, data: EntryInput) => void;
-  onRemove: (id: string) => void;
+  snapshot: BudgetStoreSnapshot;
+  onAdd: (data: EntryInput) => Promise<BudgetWriteResult>;
+  onUpdate: (original: Entry, data: EntryInput) => Promise<BudgetWriteResult>;
+  onRemove: (original: Entry) => Promise<BudgetWriteResult>;
+  onRestore: BudgetBackupActionsProps["onRestore"];
+  onReset: BudgetBackupActionsProps["onReset"];
+  onRefresh: () => void;
 }
 
 type Filter = "all" | EntryType;
@@ -29,7 +35,7 @@ const ORIGINAL_AMOUNT_PERIOD: Record<Exclude<Frequency, "monthly">, string> = {
   "one-time": "en une fois",
 };
 
-export function EntryList({ entries, onAdd, onUpdate, onRemove }: EntryListProps) {
+export function EntryList({ entries, snapshot, onAdd, onUpdate, onRemove, onRestore, onReset, onRefresh }: EntryListProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [active, setActive] = useState<Entry | "new" | null>(null);
   const [status, setStatus] = useState("");
@@ -37,27 +43,18 @@ export function EntryList({ entries, onAdd, onUpdate, onRemove }: EntryListProps
   const visible = entries.filter((entry) => filter === "all" || entry.type === filter);
   const hasEntries = entries.length > 0;
 
-  function saveEntry(data: EntryInput) {
-    if (active === "new") {
-      onAdd(data);
-      setStatus("Entrée ajoutée.");
-    } else if (active) {
-      onUpdate(active.id, data);
-      setStatus("Entrée modifiée.");
-    }
-    if (filter !== "all" && filter !== data.type) {
-      setFilter(data.type);
-      return false;
-    }
-    // Saving the first entry moves the add button to the section header.
-    return hasEntries;
+  function reportSuccess(kind: "add" | "update" | "remove", data?: EntryInput) {
+    setStatus(kind === "add" ? "Entrée ajoutée." : kind === "update" ? "Entrée modifiée." : "Entrée supprimée.");
+    if (kind === "remove") setFilter("all");
+    else if (data && filter !== "all" && filter !== data.type) setFilter(data.type);
   }
 
   const addEntryButton = (
     <button
       ref={addButton}
       type="button"
-      onClick={() => setActive("new")}
+      disabled={!snapshot.canWrite}
+      onClick={() => { setStatus(""); setActive("new"); }}
       className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover"
     >
       <BudgetIcon name="plus" className="size-4" />
@@ -67,6 +64,7 @@ export function EntryList({ entries, onAdd, onUpdate, onRemove }: EntryListProps
 
   return (
     <section aria-labelledby="entry-heading">
+      <div hidden={!snapshot.hasKnownBudget}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="entry-heading" className="text-2xl font-semibold tracking-[-0.04em]">Entrées du budget</h2>
         {hasEntries && addEntryButton}
@@ -99,7 +97,8 @@ export function EntryList({ entries, onAdd, onUpdate, onRemove }: EntryListProps
                 <li key={entry.id} className="[content-visibility:auto] [contain-intrinsic-block-size:auto_68px]">
                   <button
                     type="button"
-                    onClick={() => setActive(entry)}
+                    disabled={!snapshot.canWrite}
+                    onClick={() => { setStatus(""); setActive(entry); }}
                     className="grid min-h-17 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2.5 text-left hover:bg-budget-subtle focus-visible:-outline-offset-2 min-[28rem]:grid-cols-[auto_minmax(0,1fr)_fit-content(45%)_auto] sm:gap-x-4 sm:px-5"
                   >
                     <span className={`col-start-1 row-span-2 row-start-1 grid size-8 place-items-center self-start rounded-lg min-[28rem]:row-span-1 min-[28rem]:self-center sm:size-10 sm:rounded-xl ${icon}`}>
@@ -144,21 +143,23 @@ export function EntryList({ entries, onAdd, onUpdate, onRemove }: EntryListProps
         )}
       </div>
 
+      </div>
       <p role="status" className="sr-only">{status}</p>
       {active !== null && (
         <EntryDialog
           entry={active === "new" ? undefined : active}
           initialType={filter === "all" ? "expense" : filter}
-          onSave={saveEntry}
-          onRemove={() => {
-            if (active === "new") return;
-            onRemove(active.id);
-            if (entries.length === 1) setFilter("all");
-            setStatus("Entrée supprimée.");
-          }}
+          snapshot={snapshot}
+          onAdd={onAdd}
+          onUpdate={onUpdate}
+          onRemove={onRemove}
+          onRestore={onRestore}
+          onReset={onReset}
+          onRefresh={onRefresh}
+          onSuccess={reportSuccess}
           onClose={(restoreAddFocus) => {
             setActive(null);
-            if (restoreAddFocus) addButton.current?.focus();
+            if (restoreAddFocus) requestAnimationFrame(() => addButton.current?.focus());
           }}
         />
       )}

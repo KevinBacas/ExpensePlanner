@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   DEFAULT_CATEGORIES,
   FREQUENCY_LABELS,
@@ -15,6 +15,9 @@ interface EntryFormProps {
   onCancel: () => void;
   onSubmit: (data: EntryInput) => void;
   onRequestRemove?: () => void;
+  busy: boolean;
+  canWrite: boolean;
+  onDirtyChange: (dirty: boolean) => void;
 }
 
 const TYPE_ORDER: EntryType[] = ["income", "expense", "saving"];
@@ -22,7 +25,7 @@ const FREQUENCY_ORDER: Frequency[] = ["monthly", "annual", "one-time"];
 const CUSTOM_CATEGORY = "__custom__";
 const fieldClass = "min-h-11 w-full rounded-lg border border-budget-control bg-budget-surface px-3 text-base font-normal text-budget-ink placeholder:text-budget-muted aria-invalid:border-budget-danger";
 
-export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRemove }: EntryFormProps) {
+export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRemove, busy, canWrite, onDirtyChange }: EntryFormProps) {
   const entryType = entry?.type ?? initialType;
   const entryCategory = entry?.category ?? DEFAULT_CATEGORIES[entryType][0];
   const hasDefaultCategory = DEFAULT_CATEGORIES[entryType].includes(entryCategory);
@@ -30,6 +33,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
   const [category, setCategory] = useState(hasDefaultCategory ? entryCategory : CUSTOM_CATEGORY);
   const [customCategory, setCustomCategory] = useState(hasDefaultCategory ? "" : entryCategory);
   const [amount, setAmount] = useState(entry ? String(entry.amount).replace(".", ",") : "");
+  const [label, setLabel] = useState(entry?.label ?? "");
   const [frequency, setFrequency] = useState<Frequency>(entry?.frequency ?? "monthly");
   const [error, setError] = useState<"amount" | "category" | null>(null);
   const amountInput = useRef<HTMLInputElement>(null);
@@ -41,6 +45,12 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
   const roundedAmount = Math.round(parsedAmount * 100) / 100;
   const validAmount = Number.isFinite(roundedAmount) && roundedAmount > 0;
   const showMonthlyAverage = frequency !== "monthly";
+  const dirty = type !== entryType ||
+    category !== (hasDefaultCategory ? entryCategory : CUSTOM_CATEGORY) ||
+    customCategory !== (hasDefaultCategory ? "" : entryCategory) ||
+    amount !== (entry ? String(entry.amount).replace(".", ",") : "") ||
+    frequency !== (entry?.frequency ?? "monthly") || label !== (entry?.label ?? "");
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
 
   function handleTypeChange(next: EntryType) {
     if (next === type) return;
@@ -52,6 +62,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || !canWrite) return;
     if (!validAmount) {
       setError("amount");
       amountInput.current?.focus();
@@ -65,12 +76,13 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
       return;
     }
 
-    const label = String(new FormData(event.currentTarget).get("label") ?? "").trim();
-    onSubmit({ type, category: finalCategory, amount: roundedAmount, frequency, label });
+    const finalAmount = entry && amount === String(entry.amount).replace(".", ",") ? entry.amount : roundedAmount;
+    onSubmit({ type, category: finalCategory, amount: finalAmount, frequency, label: label.trim() });
   }
 
   return (
-    <form onSubmit={handleSubmit} autoComplete="off">
+    <form onSubmit={handleSubmit} autoComplete="off" aria-busy={busy}>
+      <fieldset disabled={busy} className="contents">
       <fieldset className="mb-5">
         <legend className="mb-2 text-sm font-semibold">Type d’entrée</legend>
         <div className="grid grid-cols-3 gap-1 rounded-xl border border-budget-line bg-budget-subtle p-1">
@@ -179,7 +191,7 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
 
         <div className="min-w-0 space-y-1.5 text-sm font-medium sm:col-span-2">
           <label htmlFor={`${formId}-label`} className="block">Libellé <span className="font-normal text-budget-muted">(facultatif)</span></label>
-          <input id={`${formId}-label`} name="label" type="text" defaultValue={entry?.label} className={fieldClass} />
+          <input id={`${formId}-label`} name="label" type="text" value={label} onChange={(event) => setLabel(event.target.value)} className={fieldClass} />
         </div>
       </div>
 
@@ -193,11 +205,12 @@ export function EntryForm({ entry, initialType, onCancel, onSubmit, onRequestRem
           <button type="button" onClick={onCancel} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-budget-muted hover:bg-budget-subtle hover:text-budget-ink">
             Annuler
           </button>
-          <button type="submit" className="min-h-11 rounded-lg bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover">
-            {entry ? "Enregistrer" : "Ajouter"}
+          <button type="submit" disabled={busy || !canWrite} className="min-h-11 rounded-lg bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover disabled:opacity-50">
+            {busy ? "Enregistrement…" : entry ? "Enregistrer" : "Ajouter"}
           </button>
         </div>
       </div>
+      </fieldset>
     </form>
   );
 }

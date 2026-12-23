@@ -29,7 +29,10 @@ est stocké dans ton navigateur.
   un autre navigateur. Si un budget existe déjà, l'app propose de le télécharger
   avant de demander confirmation pour le remplacer.
 - **Persistance locale** : tout est stocké dans le `localStorage` de ton
-  navigateur. Aucune donnée n'est envoyée sur un serveur.
+  navigateur. Les modifications de budget indépendantes entre onglets sont fusionnées.
+  Si une même entrée est modifiée, Expense Planner te laisse choisir la version.
+  Les navigateurs modernes en HTTPS permettent les écritures coordonnées ; la consultation
+  et les exports restent disponibles si ce mécanisme est absent.
 
 ## Cadeaux de Noël
 
@@ -40,6 +43,9 @@ virement. Si les achats dépassent le budget, répartis la différence entre les
 
 Le bilan compense les avances sur l’ensemble de l’édition et propose les virements
 à effectuer à la fin. Les sommes à offrir aux destinataires restent visibles à part.
+Le destinataire peut avancer un achat pour son propre cadeau et être remboursé.
+Les participations et compléments financent les cadeaux d’autres destinataires.
+Le retrait d’une personne est confirmé avec un récapitulatif des données concernées.
 Les éditions sont conservées dans le navigateur. Les boutons **Sauvegarder Noël** et
 **Restaurer Noël** permettent de récupérer l’ensemble des éditions avec un fichier JSON.
 
@@ -86,7 +92,11 @@ L'application est alors disponible sur [http://localhost:3000](http://localhost:
 npm test
 npm run lint
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
+
+Les tests navigateur démarrent le build local sur le port 3217 et utilisent des données fictives.
 
 ## Commandes disponibles
 
@@ -96,7 +106,8 @@ npm run build
 | `npm run build` | Produit le build optimisé pour la production. |
 | `npm run start` | Lance le build de production (à exécuter après `npm run build`). |
 | `npm run lint` | Vérifie le code avec ESLint. |
-| `npm test` | Vérifie le calcul et le stockage des cadeaux de Noël. |
+| `npm test` | Vérifie la persistance du budget et le modèle métier de Noël. |
+| `npm run test:e2e` | Vérifie les parcours de données dans Chromium sur un build local. |
 
 ## Stack technique
 

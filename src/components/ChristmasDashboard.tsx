@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useChristmas } from "@/hooks/useChristmas";
 import { buildChristmasSettlement } from "@/lib/christmas/settlement";
-import type { ChristmasRecipient } from "@/lib/christmas/types";
+import { applyChristmasCommand, applyPersonRemoval, createChristmasEdition, getEligiblePeople, type ChristmasCommand, type RemovalPlan } from "@/lib/christmas/edition";
 import { ChristmasBackupActions } from "./ChristmasBackupActions";
 import { ChristmasSettlement } from "./ChristmasSettlement";
 import { ChristmasRecipientCard } from "./ChristmasRecipientCard";
@@ -25,7 +25,7 @@ export function ChristmasDashboard() {
     ?? snapshot.editions.find(({ year }) => year === years[0]);
 
   const people = edition?.people;
-  const eligible = edition ? edition.people.filter(({ id }) => !edition.recipients.some(({ personId }) => personId === id)) : [];
+  const eligible = edition ? getEligiblePeople(edition, "recipient") : [];
   const names = getPersonNames(people ?? []);
 
   function addEdition(form: FormData): string | null {
@@ -33,18 +33,28 @@ export function ChristmasDashboard() {
     if (!/^[1-9]\d{3}$/.test(rawYear)) return "Saisis une année sur quatre chiffres.";
     const year = Number(rawYear);
     if (years.includes(year)) return "Cette édition existe déjà. Tu peux la choisir dans la liste.";
-    const result = saveEdition({ year, people: [], recipients: [] });
+    const created = createChristmasEdition(snapshot.editions, year);
+    if (!created.ok) return created.reason;
+    const result = saveEdition(created.edition);
     if (result !== "saved") return getWriteError(result);
     setSelectedYear(year);
     return null;
   }
 
+  function runCommand(command: ChristmasCommand) {
+    if (!edition) return "invalid" as const;
+    const result = applyChristmasCommand(edition, command);
+    return result.ok ? saveEdition(result.edition) : "invalid" as const;
+  }
+
+  function removePerson(plan: RemovalPlan) {
+    if (!edition) return "invalid" as const;
+    const result = applyPersonRemoval(edition, plan);
+    return result.ok ? saveEdition(result.edition) : "changed" as const;
+  }
+
   function addRecipient(form: FormData): string | null {
-    if (!edition) return "Choisis d’abord une édition.";
-    const personId = String(form.get("recipient") ?? "");
-    if (!eligible.some(({ id }) => id === personId)) return "Choisis un destinataire disponible.";
-    const recipient: ChristmasRecipient = { personId, pledges: [], purchases: [], overrunShares: [], delivery: null };
-    const result = saveEdition({ ...edition, recipients: [...edition.recipients, recipient] });
+    const result = runCommand({ type: "add-recipient", personId: String(form.get("recipient") ?? "") });
     return result === "saved" ? null : getWriteError(result);
   }
 
@@ -92,10 +102,12 @@ export function ChristmasDashboard() {
         {edition && (
           <div key={edition.year} className="space-y-6">
             <ChristmasPeople
+              editions={snapshot.editions}
               edition={edition}
               addingPerson={addingPerson}
               onAddingPersonChange={setAddingPerson}
-              onUpdate={(updatedPeople) => saveEdition({ ...edition, people: updatedPeople })}
+              onCommand={runCommand}
+              onRemovePerson={removePerson}
             />
             <section aria-labelledby="christmas-recipients">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -115,16 +127,10 @@ export function ChristmasDashboard() {
                   <ChristmasRecipientCard
                     key={recipient.personId}
                     recipient={recipient}
+                    edition={edition}
                     people={edition.people}
                     onAddPerson={() => setAddingPerson(true)}
-                    onUpdate={(updated) => saveEdition({
-                      ...edition,
-                      recipients: edition.recipients.map((item) => item.personId === updated.personId ? updated : item),
-                    })}
-                    onRemove={() => saveEdition({
-                      ...edition,
-                      recipients: edition.recipients.filter(({ personId }) => personId !== recipient.personId),
-                    })}
+                    onCommand={runCommand}
                   />
                 ))}
               </div>

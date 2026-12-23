@@ -19,13 +19,13 @@ export function ChristmasSettlement({ settlement, people }: ChristmasSettlementP
           <p className="font-medium">Complète ces fiches pour calculer les remboursements.</p>
           <ul className="mt-2 list-disc space-y-1 ps-4 text-budget-muted">
             {settlement.issues.map((issue) => (
-              <li key={JSON.stringify([issue.recipientId, issue.reason])} className="wrap-anywhere">
+              <li key={JSON.stringify([issue.recipientId, issue.reason, issue.reason === "funding-anomaly" ? issue.kind : null])} className="wrap-anywhere">
                 <span className="font-semibold text-budget-ink">{names.get(issue.recipientId)}</span>
                 {" · "}
-                {issue.reason === "missing-delivery" ? "remise à organiser" : issue.remainingCents > 0
+                {issue.reason === "funding-anomaly" ? "anomalie de financement à retirer" : issue.reason === "missing-delivery" ? "remise à organiser" : issue.remainingCents > 0
                   ? "dépassement à répartir"
                   : "compléments à retirer"}
-                {" · "}{formatGiftMoney(issue.reason === "missing-delivery" ? issue.cents : Math.abs(issue.remainingCents))}
+                {" · "}{formatGiftMoney(issue.reason !== "unallocated-overrun" ? issue.cents : Math.abs(issue.remainingCents))}
               </li>
             ))}
           </ul>

@@ -14,7 +14,7 @@ export function BudgetDashboard() {
   const [view, setView] = useState<View>("month");
   const monthButton = useRef<HTMLButtonElement>(null);
   const {
-    loaded, entries, addEntry, removeEntry, updateEntry, restoreEntries, persistenceFailed,
+    snapshot, entries, addEntry, removeEntry, updateEntry, restoreEntries, resetBudget, refresh,
     monthlySummary, annualSummary, annualCategoryTotals,
   } = useEntries();
   const isMonthly = view === "month";
@@ -24,7 +24,7 @@ export function BudgetDashboard() {
       <a href="#budget" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:m-3 focus:rounded-lg focus:bg-budget-surface focus:p-3">
         Aller au budget
       </a>
-      <PlannerHeader active="budget" actions={loaded && (
+      <PlannerHeader active="budget" actions={snapshot.hasKnownBudget && (
         <ExportMarkdownButton
           entries={entries}
           view={view}
@@ -44,13 +44,14 @@ export function BudgetDashboard() {
           <ViewTabs view={view} onChange={setView} monthButton={monthButton} />
         </div>
 
-        {loaded ? (
+        {snapshot.status !== "loading" ? (
           <div className="space-y-8 sm:space-y-10">
-            <BudgetBackupActions entries={entries} onRestore={restoreEntries} persistenceFailed={persistenceFailed} />
-            <SummaryCards summary={isMonthly ? monthlySummary : annualSummary} isMonthly={isMonthly} />
+            <BudgetBackupActions snapshot={snapshot} onRestore={restoreEntries} onReset={resetBudget} onRefresh={refresh} />
+            {snapshot.hasKnownBudget && <SummaryCards summary={isMonthly ? monthlySummary : annualSummary} isMonthly={isMonthly} />}
             {isMonthly ? (
-              <EntryList entries={entries} onAdd={addEntry} onUpdate={updateEntry} onRemove={removeEntry} />
-            ) : (
+              <EntryList entries={entries} snapshot={snapshot} onAdd={addEntry} onUpdate={updateEntry}
+                onRemove={removeEntry} onRestore={restoreEntries} onReset={resetBudget} onRefresh={refresh} />
+            ) : snapshot.hasKnownBudget && (
               <CategoryBreakdown
                 totals={annualCategoryTotals}
                 onShowMonth={() => {

@@ -1,3 +1,6 @@
+import { serializeChristmasBackup } from "@/lib/christmas/backup";
+import type { ChristmasEdition } from "@/lib/christmas/types";
+import { downloadTextFile } from "@/lib/download";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasPerson } from "@/lib/christmas/types";
 
@@ -24,4 +27,12 @@ export function getWriteError(result: Exclude<ChristmasWriteResult, "saved">): s
   if (result === "changed") return "Les données de Noël ont changé dans un autre onglet. Recharge la page avant de réessayer.";
   if (result === "invalid") return "Vérifie les montants et les informations saisis.";
   return "Le navigateur n’a pas pu enregistrer cette modification. Réessaie après avoir vérifié l’espace disponible.";
+}
+
+export function downloadChristmasEditions(editions: ChristmasEdition[]) {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  downloadTextFile(serializeChristmasBackup(editions), "application/json;charset=utf-8",
+    `cadeaux-noel-${now.getFullYear()}-${month}-${day}.json`);
 }

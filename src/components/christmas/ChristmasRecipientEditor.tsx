@@ -1,10 +1,10 @@
 "use client";
 
 import { parseEuroCents } from "@/lib/christmas/money";
-import { getRecipientTotals } from "@/lib/christmas/settlement";
+import { getEligiblePeople, type ChristmasCommand } from "@/lib/christmas/edition";
 import { createLocalId } from "@/lib/id";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
-import type { ChristmasPerson, ChristmasRecipient, GiftPurchase, Participation } from "@/lib/christmas/types";
+import type { ChristmasEdition, ChristmasRecipient, GiftPurchase, Participation } from "@/lib/christmas/types";
 import { ChristmasChoiceField } from "./ChristmasChoiceField";
 import { ChristmasFormDialog } from "./ChristmasFormDialog";
 import { ChristmasPurchasePayments } from "./ChristmasPurchasePayments";
@@ -18,21 +18,15 @@ export type RecipientEdit =
 interface ChristmasRecipientEditorProps {
   edit: RecipientEdit;
   recipient: ChristmasRecipient;
-  people: ChristmasPerson[];
-  onUpdate: (recipient: ChristmasRecipient) => ChristmasWriteResult;
+  edition: ChristmasEdition;
+  onCommand: (command: ChristmasCommand) => ChristmasWriteResult;
   onClose: () => void;
 }
 
 const moneyError = "Saisis un montant en euros avec deux décimales au maximum.";
 
-function replaceParticipation(rows: Participation[], personId: string, cents: number): Participation[] {
-  if (cents === 0) return rows.filter((row) => row.personId !== personId);
-  return rows.some((row) => row.personId === personId)
-    ? rows.map((row) => row.personId === personId ? { personId, cents } : row)
-    : [...rows, { personId, cents }];
-}
-
-export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, onClose }: ChristmasRecipientEditorProps) {
+export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, onClose }: ChristmasRecipientEditorProps) {
+  const people = edition.people;
   const names = getPersonNames(people);
   const title = {
     pledge: "Participation prévue",
@@ -40,11 +34,11 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
     purchase: "Achat avancé",
     delivery: "Remettre le reste à offrir",
   }[edit.kind];
-  const participationRows = edit.kind === "pledge" ? recipient.pledges : recipient.overrunShares;
 
   function submit(form: FormData): string | null {
     const personId = String(form.get("person") ?? "");
-    let updated = recipient;
+    let command: ChristmasCommand;
+    const recipientId = recipient.personId;
 
     switch (edit.kind) {
       case "purchase": {
@@ -61,12 +55,7 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
           payments.push({ personId: buyer, cents: paid });
         }
         const purchase = { id: edit.purchase?.id ?? createLocalId(), label, payments };
-        updated = {
-          ...recipient,
-          purchases: edit.purchase
-            ? recipient.purchases.map((row) => row.id === purchase.id ? purchase : row)
-            : [...recipient.purchases, purchase],
-        };
+        command = { type: "set-purchase", recipientId, purchase, existing: !!edit.purchase };
         break;
       }
       case "pledge":
@@ -75,33 +64,23 @@ export function ChristmasRecipientEditor({ edit, recipient, people, onUpdate, on
         if (!participant) return "Choisis une personne.";
         const cents = parseEuroCents(String(form.get("amount") ?? ""));
         if (cents === null) return moneyError;
-        const shares = replaceParticipation(participationRows, participant, cents);
-        updated = { ...recipient, [edit.kind === "pledge" ? "pledges" : "overrunShares"]: shares };
+        command = { type: edit.kind === "pledge" ? "set-pledge" : "set-overrun", recipientId, personId: participant, cents };
         break;
       }
       case "delivery": {
         const method = form.get("method");
         if ((method !== "envelope" && method !== "transfer") || !personId) return "Choisis un moyen de remise et une personne.";
-        updated = { ...recipient, delivery: { method, paidById: personId } };
+        command = { type: "set-delivery", recipientId, delivery: { method, paidById: personId } };
         break;
       }
     }
 
-    const { remainderCents } = getRecipientTotals(updated);
-    const result = onUpdate({
-      ...updated,
-      delivery: remainderCents > 0 ? updated.delivery : null,
-    });
+    const result = onCommand(command);
     return result === "saved" ? null : getWriteError(result);
   }
 
-  let eligible = people;
-  if (edit.kind === "delivery") {
-    eligible = people.filter(({ id }) => id !== recipient.personId);
-  } else if (edit.kind !== "purchase") {
-    eligible = people.filter(({ id }) => !participationRows.some((row) => row.personId === id));
-  }
-
+  const eligible = edit.kind === "purchase" ? getEligiblePeople(edition, "buyer", recipient.personId)
+    : getEligiblePeople(edition, edit.kind, recipient.personId);
   const options = eligible.map(({ id, name }) => ({ value: id, label: names.get(id) ?? name }));
   const defaultPerson = edit.kind === "delivery" ? recipient.delivery?.paidById
     : edit.kind === "purchase" ? undefined : edit.row?.personId;

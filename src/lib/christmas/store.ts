@@ -1,3 +1,4 @@
+import { isAllowedTransition, normalizeEdition } from "./edition";
 import { isChristmasEditionList, parseChristmasBackup, serializeChristmasBackup } from "./backup";
 import type { ChristmasEdition } from "./types";
 
@@ -50,6 +51,7 @@ export function createChristmasStore(getStorage: () => Pick<Storage, "getItem" |
     if (getSnapshot().status === "unavailable") return "failed";
     if (!isChristmasEditionList(editions)) return "invalid";
 
+    editions = editions.map(normalizeEdition);
     try {
       const storage = getStorage();
       if (storage.getItem(CHRISTMAS_STORAGE_KEY) !== saved) return "changed";
@@ -74,6 +76,8 @@ export function createChristmasStore(getStorage: () => Pick<Storage, "getItem" |
     saveEdition(edition) {
       const current = getSnapshot();
       if (current.status !== "ready") return current.status === "invalid" ? "invalid" : "failed";
+      if (!isChristmasEditionList([edition])) return "invalid";
+      if (!isAllowedTransition(current.editions.find(({ year }) => year === edition.year), edition)) return "invalid";
       const editions = current.editions.some(({ year }) => year === edition.year)
         ? current.editions.map((existing) => existing.year === edition.year ? edition : existing)
         : [...current.editions, edition];

@@ -3,6 +3,8 @@
 import { useId, useState } from "react";
 import { formatGiftMoney } from "@/lib/christmas/money";
 import { getPurchaseTotal, getRecipientTotals } from "@/lib/christmas/settlement";
+import { getEligiblePeople, getFundingAnomalies, type ChristmasCommand } from "@/lib/christmas/edition";
+import type { ChristmasEdition } from "@/lib/christmas/types";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasPerson, ChristmasRecipient } from "@/lib/christmas/types";
 import { ChristmasFormDialog } from "./christmas/ChristmasFormDialog";
@@ -12,29 +14,25 @@ import { getPersonNames, getWriteError, secondaryAction, textAction } from "./ch
 interface ChristmasRecipientCardProps {
   recipient: ChristmasRecipient;
   people: ChristmasPerson[];
-  onUpdate: (recipient: ChristmasRecipient) => ChristmasWriteResult;
-  onRemove: () => ChristmasWriteResult;
+  edition: ChristmasEdition;
+  onCommand: (command: ChristmasCommand) => ChristmasWriteResult;
   onAddPerson: () => void;
 }
 
-export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, onAddPerson }: ChristmasRecipientCardProps) {
+export function ChristmasRecipientCard({ recipient, people, edition, onCommand, onAddPerson }: ChristmasRecipientCardProps) {
   const headingId = useId();
   const names = getPersonNames(people);
   const name = names.get(recipient.personId);
   const { plannedCents, spentCents, remainderCents, overrunCents } = getRecipientTotals(recipient);
-  const [dialog, setDialog] = useState<RecipientEdit | { kind: "remove" } | { kind: "remove-purchase"; purchaseId: string } | null>(null);
+  const [dialog, setDialog] = useState<RecipientEdit | { kind: "remove" } | { kind: "remove-anomaly"; fundingKind: "pledge" | "overrun" } | { kind: "remove-purchase"; purchaseId: string } | null>(null);
   const allocatedOverrun = recipient.overrunShares.reduce((sum, share) => sum + share.cents, 0);
   const unallocatedOverrun = overrunCents - allocatedOverrun;
   const delivery = recipient.delivery;
-  const canChooseDelivery = people.some(({ id }) => id !== recipient.personId);
+  const canChooseDelivery = getEligiblePeople(edition, "delivery", recipient.personId).length > 0;
 
+  const anomalies = getFundingAnomalies(edition).filter(a => a.recipientId === recipient.personId);
   function removePurchase(purchaseId: string): string | null {
-    const updated = { ...recipient, purchases: recipient.purchases.filter(({ id }) => id !== purchaseId) };
-    const totals = getRecipientTotals(updated);
-    const result = onUpdate({
-      ...updated,
-      delivery: totals.remainderCents > 0 ? updated.delivery : null,
-    });
+    const result = onCommand({ type: "remove-purchase", recipientId: recipient.personId, purchaseId });
     return result === "saved" ? null : getWriteError(result);
   }
 
@@ -62,7 +60,7 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, 
         <section>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold">Participations prévues</h4>
-            {recipient.pledges.length < people.length && (
+            {getEligiblePeople(edition, "pledge", recipient.personId).length > 0 && (
               <button type="button" className={secondaryAction} onClick={() => setDialog({ kind: "pledge" })}>Ajouter une participation</button>
             )}
           </div>
@@ -70,7 +68,7 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, 
             <ul className="mt-2 divide-y divide-budget-line">
               {recipient.pledges.map((row) => (
                 <li key={row.personId}>
-                  <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => setDialog({ kind: "pledge", row })}>
+                  <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => { if (row.personId !== recipient.personId) setDialog({ kind: "pledge", row }); }} disabled={row.personId === recipient.personId}>
                     <span className="min-w-0 wrap-anywhere">{names.get(row.personId)}</span>
                     <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(row.cents)}</span>
                     <span className="sr-only">Modifier la participation</span>
@@ -138,14 +136,14 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, 
                   : `${formatGiftMoney(-unallocatedOverrun)} à retirer des compléments.`}
               </p>
             </div>
-            {overrunCents > 0 && recipient.overrunShares.length < people.length && (
+            {overrunCents > 0 && getEligiblePeople(edition, "overrun", recipient.personId).length > 0 && (
               <button type="button" className={secondaryAction} onClick={() => setDialog({ kind: "overrun" })}>Ajouter un complément</button>
             )}
           </div>
           <ul className="mt-2 divide-y divide-budget-line">
             {recipient.overrunShares.map((row) => (
               <li key={row.personId}>
-                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => setDialog({ kind: "overrun", row })}>
+                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-budget-subtle" onClick={() => { if (row.personId !== recipient.personId) setDialog({ kind: "overrun", row }); }} disabled={row.personId === recipient.personId}>
                   <span className="min-w-0 wrap-anywhere">{names.get(row.personId)}</span>
                   <span className="shrink-0 font-semibold tabular-nums">{formatGiftMoney(row.cents)}</span>
                   <span className="sr-only">Modifier le complément</span>
@@ -155,14 +153,34 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, 
           </ul>
         </section>
       )}
-      {dialog?.kind === "remove" ? (
+      {anomalies.length > 0 && (
+        <section className="mt-4 rounded-xl bg-budget-alert p-4 text-sm">
+          <h4 className="font-semibold">Anomalies de financement</h4>
+          <p className="mt-1">Ce destinataire finance son propre cadeau. Retire chaque ligne pour préparer le bilan.</p>
+          {anomalies.map(a => <div key={a.kind} className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span>{a.kind === "pledge" ? "Participation prévue" : "Complément"} · {formatGiftMoney(a.cents)}</span>
+            <button type="button" className={textAction} onClick={() => setDialog({ kind: "remove-anomaly", fundingKind: a.kind })}>
+              {a.kind === "pledge" ? "Retirer la participation historique" : "Retirer le complément historique"}
+            </button>
+          </div>)}
+        </section>
+      )}
+      {dialog?.kind === "remove-anomaly" ? (
+        <ChristmasFormDialog title="Retirer cette anomalie ?" destructive submitLabel="Retirer la ligne" onClose={() => setDialog(null)}
+          onSubmit={() => {
+            const result = onCommand({ type: "remove-anomaly", recipientId: recipient.personId, kind: dialog.fundingKind });
+            return result === "saved" ? null : getWriteError(result);
+          }}>
+          <p className="text-sm">Cette ligne historique sera retirée de la fiche.</p>
+        </ChristmasFormDialog>
+      ) : dialog?.kind === "remove" ? (
         <ChristmasFormDialog
           title="Retirer ce destinataire ?"
           destructive
           submitLabel="Retirer la fiche"
           onClose={() => setDialog(null)}
           onSubmit={() => {
-            const result = onRemove();
+            const result = onCommand({ type: "remove-recipient", recipientId: recipient.personId });
             return result === "saved" ? null : getWriteError(result);
           }}
         >
@@ -179,7 +197,7 @@ export function ChristmasRecipientCard({ recipient, people, onUpdate, onRemove, 
           <p className="wrap-anywhere text-sm text-budget-muted">{recipient.purchases.find(({ id }) => id === dialog.purchaseId)?.label} sera retiré de cette fiche.</p>
         </ChristmasFormDialog>
       ) : dialog && (
-        <ChristmasRecipientEditor edit={dialog} recipient={recipient} people={people} onUpdate={onUpdate} onClose={() => setDialog(null)} />
+        <ChristmasRecipientEditor edit={dialog} recipient={recipient} edition={edition} onCommand={onCommand} onClose={() => setDialog(null)} />
       )}
     </article>
   );
