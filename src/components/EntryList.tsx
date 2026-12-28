@@ -2,7 +2,8 @@
 
 import { BudgetIcon } from "./BudgetIcon";
 import { TYPE_LABELS, TYPE_PLURAL_LABELS } from "@/lib/constants";
-import { formatCurrency, monthlyAverageAmount } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
+import { monthlyAverageAmount } from "@/lib/budget-entry";
 import type { Entry, EntryType, Frequency } from "@/lib/types";
 
 export type EntryFilter = "all" | EntryType;

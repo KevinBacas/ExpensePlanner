@@ -10,6 +10,11 @@ est stocké dans ton navigateur.
 
 ## Fonctionnalités
 
+Si tu as commencé une saisie dans Budget ou Noël, le navigateur peut te demander
+confirmation avant de revenir en arrière, d’avancer dans l’historique ou de recharger.
+Choisis de rester sur la page pour retrouver tes champs. Les brouillons ne sont pas
+enregistrés automatiquement.
+
 - **Mois type** : une seule saisie des entrées récurrentes (pas de saisie mois par mois).
 - **Trois types d'entrées** :
   - **Revenus** (salaire, prime, aide…)
@@ -26,6 +31,10 @@ est stocké dans ton navigateur.
   filtrable par type. Les entrées annuelles et ponctuelles sont lissées sur 12 mois.
 - **Vue « Année »** avec le **reste annuel** et le détail des totaux par catégorie.
   Sélectionne une catégorie pour retrouver ses entrées, puis reviens à la projection sans perdre ton filtre.
+- **Arrondis** — Chaque occurrence est arrondie au centime avant le calcul annuel.
+  Une ancienne entrée de 0,015 € par mois compte pour 0,24 € sur l’année.
+  Sa valeur d’origine reste dans la sauvegarde tant que tu ne modifies pas son montant.
+  Voir [la règle d’arrondi](docs/adr/0008-arrondi-budget-par-occurrence.md).
 - **Export Markdown** avec les deux résumés, les montants annuels par entrée et les totaux
   annuels par catégorie. Ce résumé en .md est destiné à la lecture.
 - **Sauvegarde JSON** pour télécharger le budget complet et le restaurer dans

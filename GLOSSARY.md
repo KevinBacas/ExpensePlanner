@@ -44,10 +44,10 @@ Regroupement d'**Entrées du budget** d'un même type, choisi parmi les catégor
 Nombre d'occurrences prévues d'une **Entrée du budget** sur douze mois. Elle est mensuelle (douze occurrences), annuelle (une occurrence récurrente par an) ou ponctuelle (une occurrence exceptionnelle sur l'année).
 
 **Montant par occurrence** :
-Somme positive associée à une **Entrée du budget** pour une occurrence de sa **Fréquence** (par exemple 600 € pour une assurance annuelle).
+Somme positive associée à une **Entrée du budget** pour une occurrence de sa **Fréquence** (par exemple 600 € pour une assurance annuelle). Pour les calculs, chaque occurrence est arrondie au centime le plus proche, un demi-centime étant arrondi vers le haut.
 
 **Projection annuelle** :
-Total prévisionnel sur douze mois des **Revenus**, **Dépenses** et sommes d'**Épargne**, obtenu en multipliant chaque **Montant par occurrence** par le nombre d'occurrences de sa **Fréquence**.
+Total prévisionnel sur douze mois des **Revenus**, **Dépenses** et sommes d'**Épargne**, obtenu en multipliant chaque **Montant par occurrence** arrondi par le nombre d'occurrences de sa **Fréquence**.
 
 **Moyenne mensuelle** :
 Montant annualisé divisé par douze. Une dépense annuelle de 600 € représente ainsi 50 € par mois en moyenne.

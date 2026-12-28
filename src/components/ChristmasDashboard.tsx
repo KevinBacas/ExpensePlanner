@@ -49,36 +49,36 @@ export function ChristmasDashboard() {
     return `christmas-${edition?.year}-recipient-${id}`;
   }
 
-  function addEdition(form: FormData): string | null {
+  async function addEdition(form: FormData) {
     const rawYear = String(form.get("year") ?? "").trim();
     if (!/^[1-9]\d{3}$/.test(rawYear)) return "Saisis une année sur quatre chiffres.";
     const year = Number(rawYear);
     if (years.includes(year)) return "Cette édition existe déjà. Tu peux la choisir dans la liste.";
     const created = createChristmasEdition(snapshot.editions, year);
     if (!created.ok) return created.reason;
-    const result = saveEdition(created.edition, snapshot);
+    const result = await saveEdition(created.edition, snapshot);
     if (result !== "saved") return getWriteError(result);
     setResolution(null);
     setSelectedYear(year);
     return null;
   }
 
-  function runCommand(command: ChristmasCommand, expectedEdition = edition) {
+  async function runCommand(command: ChristmasCommand, expectedEdition = edition) {
     if (expectedEdition !== edition) return "changed" as const;
     if (!edition) return "invalid" as const;
     const result = applyChristmasCommand(edition, command);
     return result.ok ? saveEdition(result.edition, snapshot) : "invalid" as const;
   }
 
-  function removePerson(plan: RemovalPlan, expectedEdition = edition) {
+  async function removePerson(plan: RemovalPlan, expectedEdition = edition) {
     if (expectedEdition !== edition) return "changed" as const;
     if (!edition) return "invalid" as const;
     const result = applyPersonRemoval(edition, plan);
     return result.ok ? saveEdition(result.edition, snapshot) : "changed" as const;
   }
 
-  function addRecipient(form: FormData): string | null {
-    const result = runCommand({ type: "add-recipient", personId: String(form.get("recipient") ?? "") });
+  async function addRecipient(form: FormData) {
+    const result = await runCommand({ type: "add-recipient", personId: String(form.get("recipient") ?? "") });
     return result === "saved" ? null : getWriteError(result);
   }
 

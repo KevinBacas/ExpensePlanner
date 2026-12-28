@@ -2,13 +2,8 @@ export type EntryType = "income" | "expense" | "saving";
 
 export type Frequency = "monthly" | "annual" | "one-time";
 
-export interface Entry {
+export interface Entry extends EntryInput {
   id: string;
-  type: EntryType;
-  category: string;
-  label: string;
-  amount: number; // Toujours positif, en euros, pour une occurrence
-  frequency: Frequency;
   createdAt: number;
 }
 
@@ -16,7 +11,7 @@ export interface EntryInput {
   type: EntryType;
   category: string;
   label: string;
-  amount: number;
+  amount: number; // Toujours positif, en euros, pour une occurrence
   frequency: Frequency;
 }
 

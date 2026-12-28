@@ -106,7 +106,8 @@ test("failed writes do not publish drafts, and retry succeeds", async () => {
   assert.equal(notifications, 0);
   assert.equal(env.raw(), JSON.stringify([first]));
   env.failWrite(false);
-  assert.deepEqual(await store.addEntry(input), { status: "saved" });
+  const result = await store.addEntry(input);
+  assert.deepEqual(result, { status: "saved", entryId: store.getSnapshot().entries[1].id });
   assert.equal(notifications, 1);
   assert.equal(store.getSnapshot().entries.length, 2);
   unsubscribe();
@@ -148,8 +149,12 @@ test("two stores merge simultaneous independent additions and edits", async () =
     a.addEntry(input),
     b.addEntry({ ...input, type: "saving" }),
   ]);
-  assert.deepEqual(results, Array(4).fill({ status: "saved" }));
   const saved = JSON.parse(env.raw()!);
+  assert.deepEqual(results, [
+    { status: "saved" }, { status: "saved" },
+    { status: "saved", entryId: saved[2].id },
+    { status: "saved", entryId: saved[3].id },
+  ]);
   assert.equal(saved.length, 4);
   assert.equal(saved[0].amount, 200);
   assert.equal(saved[1].label, "Nouvelle assurance");
@@ -204,7 +209,7 @@ test("failed write still publishes the latest readable version from another tab"
   const b = env.store();
   a.subscribe(() => {});
   assert.deepEqual(a.getSnapshot().entries, [first]);
-  assert.deepEqual(await b.addEntry({ ...input, label: "Autre" }), { status: "saved" });
+  assert.equal((await b.addEntry({ ...input, label: "Autre" })).status, "saved");
   env.failWrite(true);
   assert.deepEqual(await a.updateEntry(first, { ...input, amount: 300 }), { status: "failed" });
   assert.equal(a.getSnapshot().entries.length, 2);

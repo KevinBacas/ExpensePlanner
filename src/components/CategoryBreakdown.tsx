@@ -1,9 +1,10 @@
 import { formatCurrency } from "@/lib/format";
 import { TYPE_PLURAL_LABELS } from "@/lib/constants";
-import type { CategoryTotal, EntryType } from "@/lib/types";
+import type { BudgetProjection } from "@/lib/summary";
+import type { EntryType } from "@/lib/types";
 
 interface CategoryBreakdownProps {
-  totals: Record<EntryType, CategoryTotal[]>;
+  projection: BudgetProjection;
   onSelect: (type: EntryType, category: string) => void;
 }
 
@@ -14,7 +15,8 @@ const BAR_COLORS: Record<EntryType, string> = {
   saving: "bg-budget-saving",
 };
 
-export function CategoryBreakdown({ totals, onSelect }: CategoryBreakdownProps) {
+export function CategoryBreakdown({ projection, onSelect }: CategoryBreakdownProps) {
+  const totals = projection.annualCategoryTotals;
   const sections = SECTION_ORDER.filter((type) => totals[type].length > 0);
 
   return (
@@ -25,7 +27,7 @@ export function CategoryBreakdown({ totals, onSelect }: CategoryBreakdownProps) 
       <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] md:items-start">
         {sections.map((type) => {
           const items = totals[type];
-          const sectionTotal = items.reduce((sum, item) => sum + item.amount, 0);
+          const sectionTotal = projection.annualSummary[type];
 
           return (
             <section key={type} className="min-w-0 rounded-[1.25rem] border border-budget-line bg-budget-surface p-5 sm:p-6">

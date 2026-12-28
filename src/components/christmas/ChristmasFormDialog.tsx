@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { withChristmasWriteLock } from "@/lib/christmas/store";
 import { useChristmasEditing } from "@/hooks/useChristmasEditing";
 import { dangerAction, dialogClass, primaryAction, textAction } from "./ui";
 
@@ -11,7 +10,7 @@ interface ChristmasFormDialogProps {
   title: string;
   children: ReactNode;
   onClose: () => void;
-  onSubmit: (data: FormData) => ChristmasFormResult;
+  onSubmit: (data: FormData) => Promise<ChristmasFormResult>;
   submitLabel?: string;
   destructive?: boolean;
   focusAfterSave?: string | ((data: FormData) => string);
@@ -33,7 +32,7 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
   const formError = useRef<HTMLParagraphElement>(null);
   const titleId = useId();
   const [result, setResult] = useState<ChristmasFormResult>(null);
-  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const confirmRemoval = typeof result === "object" && result?.kind === "confirm-removal";
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -48,7 +47,10 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
   useEffect(() => {
     const element = dialog.current;
     const sectionTitle = element?.closest("article, section")?.getAttribute("aria-labelledby");
-    if (!opener.current) opener.current = document.activeElement as HTMLElement | null;
+    const active = document.activeElement;
+    if (!opener.current && active instanceof HTMLElement && active !== document.body) {
+      opener.current = active;
+    }
     initial.current = form.current ? formSignature(form.current) : "";
     element?.showModal();
     return () => {
@@ -124,7 +126,6 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
         className="mt-4 space-y-4"
         onChange={() => {
           if (result) setResult(null);
-          if (confirmRemoval) setConfirmRemoval(false);
         }}
         onSubmit={async (event) => {
           event.preventDefault();
@@ -134,13 +135,11 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
           submitting.current = true;
           setBusy(true);
           try {
-            const outcome = await withChristmasWriteLock(() => dialog.current?.open ? onSubmit(data) : null);
+            const outcome = await onSubmit(data);
             setResult(outcome);
             if (outcome === null) {
               savedTarget.current = typeof focusAfterSave === "function" ? focusAfterSave(data) : focusAfterSave;
               onClose();
-            } else if (typeof outcome !== "string" && outcome.kind === "confirm-removal") {
-              setConfirmRemoval(true);
             }
           } catch {
             setResult("Impossible d’enregistrer. Vérifie le stockage du navigateur et réessaie.");
@@ -162,14 +161,13 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
           <p role="status" className="text-sm">Confirmer le retrait de cette ligne ?</p>
           <div className="flex flex-wrap gap-2">
             <button ref={keepButton} type="button" className={textAction} onClick={() => {
-              setConfirmRemoval(false);
               setResult(null);
               removal.onKeep();
             }}>Garder la ligne</button>
             <button type="submit" name="action" value="remove" formNoValidate disabled={conflicted} className={dangerAction}>{removal.label}</button>
           </div>
         </div> : <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium text-budget-danger underline"
-          onClick={() => { setResult(null); setConfirmRemoval(true); }}>{removal.label}</button>)}
+          onClick={() => setResult({ kind: "confirm-removal" })}>{removal.label}</button>)}
       </form>
       {confirmAbandon && <div className="mt-4 space-y-4">
         <p className="text-sm text-budget-muted">Les modifications de cette saisie seront perdues.</p>

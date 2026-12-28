@@ -2,31 +2,22 @@
 
 import { buildBudgetMarkdown, type MarkdownView } from "@/lib/markdown";
 import { downloadTextFile } from "@/lib/download";
-import { BudgetIcon } from "./BudgetIcon";
-import type { Entry, Summary } from "@/lib/types";
+import { BudgetIcon } from "@/components/BudgetIcon";
+import type { BudgetProjection } from "@/lib/summary";
 
 interface ExportMarkdownButtonProps {
   className: string;
-  entries: Entry[];
+  projection: BudgetProjection;
   view: MarkdownView;
-  monthlySummary: Summary;
-  annualSummary: Summary;
 }
 
 export function ExportMarkdownButton({
   className,
-  entries,
+  projection,
   view,
-  monthlySummary,
-  annualSummary,
 }: ExportMarkdownButtonProps) {
   function handleExport() {
-    const markdown = buildBudgetMarkdown({
-      entries,
-      view,
-      monthlySummary,
-      annualSummary,
-    });
+    const markdown = buildBudgetMarkdown(projection, view);
     downloadTextFile(
       markdown,
       "text/markdown;charset=utf-8",

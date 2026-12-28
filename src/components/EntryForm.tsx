@@ -6,7 +6,8 @@ import {
   FREQUENCY_LABELS,
   TYPE_LABELS,
 } from "@/lib/constants";
-import { formatCurrency, monthlyAverageAmount } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
+import { monthlyAverageAmount, parseBudgetAmount } from "@/lib/budget-entry";
 import type { Entry, EntryInput, EntryType, Frequency } from "@/lib/types";
 
 interface EntryFormProps {
@@ -32,11 +33,12 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
   const entryType = entry?.type ?? initialType;
   const entryCategory = entry?.category ?? DEFAULT_CATEGORIES[entryType][0];
   const [type, setType] = useState(entryType);
-  const [categoryDrafts, setCategoryDrafts] = useState<Partial<Record<EntryType, CategoryDraft>>>({
-    [entryType]: { category: entryCategory, customCategory: "" },
-  });
+  const [categoryDrafts, setCategoryDrafts] = useState<Partial<Record<EntryType, CategoryDraft>>>({});
+  function initialCategory(forType: EntryType) {
+    return forType === entryType ? entryCategory : DEFAULT_CATEGORIES[forType][0];
+  }
   const { category, customCategory } = categoryDrafts[type] ?? {
-    category: DEFAULT_CATEGORIES[type][0], customCategory: "",
+    category: initialCategory(type), customCategory: "",
   };
   const originalAmount = entry ? String(entry.amount).replace(".", ",") : "";
   const [amount, setAmount] = useState(originalAmount);
@@ -48,8 +50,7 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
   const formId = useId();
   const errorId = `${formId}-error`;
   const frequencyHintId = `${formId}-frequency-hint`;
-  const parsedAmount = Number(amount.replace(/[\u0020\u00a0\u202f]/g, "").replace(",", "."));
-  const roundedAmount = Math.round(parsedAmount * 100) / 100;
+  const parsed = parseBudgetAmount(amount);
   const showMonthlyAverage = frequency !== "monthly";
   const categories = [...new Set([
     ...DEFAULT_CATEGORIES[type],
@@ -64,11 +65,10 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
     ? categories.find((item) => normalizedCategory(item) === normalizedCategory(customCategory))
     : undefined;
   const keepsOriginalAmount = !!entry && amount === originalAmount;
-  const retainedAmount = keepsOriginalAmount ? entry.amount : roundedAmount;
-  const validAmount = Number.isFinite(retainedAmount) && retainedAmount > 0;
+  const retainedAmount = keepsOriginalAmount ? entry.amount : parsed?.amount;
+  const validAmount = retainedAmount !== undefined;
   const dirty = type !== entryType ||
-    category !== entryCategory ||
-    Object.values(categoryDrafts).some(draft => draft.customCategory.trim() !== "") ||
+    Object.keys(categoryDrafts).length > 0 ||
     amount !== originalAmount ||
     frequency !== (entry?.frequency ?? "monthly") || label !== (entry?.label ?? "");
   useLayoutEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
@@ -80,7 +80,12 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
   }
 
   function changeCategory(draft: CategoryDraft) {
-    setCategoryDrafts((previous) => ({ ...previous, [type]: draft }));
+    setCategoryDrafts((previous) => {
+      const next = { ...previous };
+      if (draft.category === initialCategory(type) && !draft.customCategory.trim()) delete next[type];
+      else next[type] = draft;
+      return next;
+    });
     if (error === "category") setError(null);
   }
 
@@ -100,8 +105,7 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
       return;
     }
 
-    const finalAmount = retainedAmount;
-    onSubmit({ type, category: finalCategory, amount: finalAmount, frequency, label: label.trim() });
+    onSubmit({ type, category: finalCategory, amount: retainedAmount, frequency, label: label.trim() });
   }
 
   return (
@@ -150,11 +154,11 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
             className={fieldClass}
           />
           {validAmount && <p id={`${formId}-retained`} className="wrap-anywhere text-budget-muted">
-            {keepsOriginalAmount && entry && Number(entry.amount.toFixed(2)) !== entry.amount
-              ? `Montant conservé : ${String(entry.amount).replace(".", ",")} €`
-              : `Montant ${roundedAmount !== parsedAmount ? "arrondi" : "retenu"} : ${formatCurrency(retainedAmount)}`}
+            {keepsOriginalAmount && parsed?.rounded
+              ? `Montant conservé de ${originalAmount} €, calculé à ${formatCurrency(parsed.amount)} par occurrence.`
+              : `Montant ${parsed?.rounded ? "arrondi" : "retenu"} de ${formatCurrency(retainedAmount)}`}
           </p>}
-          {error === "amount" && <span id={errorId} role="alert" className="block text-budget-danger">Saisis un montant d’au moins 0,01 €.</span>}
+          {error === "amount" && <span id={errorId} role="alert" className="block text-budget-danger">Saisis un montant valide d’au moins 0,01 €, par exemple 12,50.</span>}
         </div>
 
         <div className="min-w-0 space-y-1.5 text-sm font-medium">

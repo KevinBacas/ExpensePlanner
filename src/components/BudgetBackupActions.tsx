@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { parseBudgetBackup, serializeBudgetBackup } from "@/lib/budget-backup";
 import { downloadTextFile } from "@/lib/download";
 import { budgetStore, type BudgetStoreSnapshot, type BudgetWriteResult } from "@/lib/store";
 import type { Entry } from "@/lib/types";
-import { BudgetIcon } from "./BudgetIcon";
+import { BudgetIcon } from "@/components/BudgetIcon";
 
 export interface BudgetBackupActionsProps {
   children?: ReactNode;
@@ -26,6 +26,7 @@ function entryCount(count: number) {
 
 export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, children }: BudgetBackupActionsProps) {
   const fileInput = useRef<HTMLInputElement>(null);
+  const activeFile = useRef<File | null>(null);
   const filesTitle = useRef<HTMLParagraphElement>(null);
   const restoreButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -60,7 +61,13 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
     if (snapshot.raw !== undefined) downloadTextFile(snapshot.raw, "text/plain;charset=utf-8", "budget-donnees-brutes-recuperation.txt");
   }
 
+  function stopReading() {
+    activeFile.current = null;
+    setReading(false);
+  }
+
   function showConfirmation(next: Replacement, source: HTMLButtonElement | null) {
+    stopReading();
     opener.current = source;
     setPending(next);
     setVersion(budgetStore.getSnapshot().version);
@@ -68,27 +75,45 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
     setMessage("");
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pending) return;
     dialog.current?.showModal();
     cancel.current?.focus();
   }, [pending]);
 
+  function canShowConfirmation() {
+    if (!fileInput.current?.isConnected) return false;
+    // La récupération peut elle-même partir du formulaire d’une entrée.
+    const sourceDialog = fileInput.current.closest("dialog");
+    const openDialogs = document.querySelectorAll("dialog[open]");
+    return sourceDialog ? openDialogs.length === 1 && sourceDialog.open : openDialogs.length === 0;
+  }
+
   async function readBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!file) { restoreButton.current?.focus(); return; }
+    activeFile.current = file;
     setReading(true);
     setMessage("");
     setFileError("");
     try {
-      const entries = parseBudgetBackup(await file.text());
+      const text = await file.text();
+      if (activeFile.current !== file) return;
+      if (!canShowConfirmation()) {
+        stopReading();
+        setFileError("Restauration interrompue. Sélectionne à nouveau le fichier après avoir fermé la fenêtre en cours.");
+        return;
+      }
+      const entries = parseBudgetBackup(text);
       showConfirmation({ kind: "restore", entries, filename: file.name }, restoreButton.current);
     } catch {
+      if (activeFile.current !== file) return;
+      stopReading();
       setFileError("Fichier incompatible. Choisis une sauvegarde du budget au format JSON.");
-      requestAnimationFrame(() => restoreButton.current?.focus());
-    } finally {
-      setReading(false);
+      requestAnimationFrame(() => {
+        if (canShowConfirmation()) restoreButton.current?.focus();
+      });
     }
   }
 

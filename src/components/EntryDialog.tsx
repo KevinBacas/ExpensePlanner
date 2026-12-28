@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BudgetIcon } from "./BudgetIcon";
-import { BudgetBackupActions, type BudgetBackupActionsProps } from "./BudgetBackupActions";
-import { EntryForm } from "./EntryForm";
+import { BudgetIcon } from "@/components/BudgetIcon";
+import { BudgetBackupActions, type BudgetBackupActionsProps } from "@/components/BudgetBackupActions";
+import { EntryForm } from "@/components/EntryForm";
 import { FREQUENCY_LABELS, TYPE_LABELS } from "@/lib/constants";
 import type { BudgetStoreSnapshot, BudgetWriteResult } from "@/lib/store";
 import type { Entry, EntryInput, EntryType } from "@/lib/types";
@@ -18,11 +18,20 @@ interface EntryDialogProps {
   onRestore: BudgetBackupActionsProps["onRestore"];
   onReset: BudgetBackupActionsProps["onReset"];
   onRefresh: () => void;
-  onSuccess: (kind: "add" | "update" | "remove", data?: EntryInput, id?: string) => void;
+  onSuccess: (success: EntrySuccess) => void;
   onClose: (restoreAddFocus: boolean) => void;
 }
 
-type Conflict = { current: Entry | null; draft: EntryInput; operation: "update" | "remove" };
+export type EntrySuccess =
+  | { kind: "remove" }
+  | { kind: "add" | "update"; data: EntryInput; id?: string };
+
+type Change = { kind: "remove"; original: Entry } | { kind: "save"; original?: Entry; data: EntryInput };
+type EditingStep =
+  | { kind: "form" }
+  | { kind: "delete" }
+  | { kind: "conflict"; current: Entry | null; change: Change };
+type Screen = EditingStep | { kind: "discard"; previous: EditingStep };
 
 function EntryValues({ entry }: { entry: EntryInput }) {
   return <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -41,9 +50,7 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
   const busyRef = useRef(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [screen, setScreen] = useState<"form" | "delete" | "discard" | "conflict">("form");
-  const [previousScreen, setPreviousScreen] = useState<"form" | "delete" | "conflict">("form");
-  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [screen, setScreen] = useState<Screen>({ kind: "form" });
   const [error, setError] = useState("");
   const canEdit = snapshot.status === "ready" && snapshot.canWrite;
 
@@ -62,30 +69,36 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
 
   function requestClose() {
     if (busyRef.current) return;
-    if (screen === "discard") { setScreen(previousScreen); return; }
-    if (dirty || screen === "delete" || screen === "conflict") {
-      setPreviousScreen(screen);
-      setScreen("discard");
-    } else dialog.current?.close();
+    if (screen.kind === "discard") setScreen(screen.previous);
+    else if (dirty || screen.kind !== "form") setScreen({ kind: "discard", previous: screen });
+    else dialog.current?.close();
   }
 
-  async function write(operation: () => Promise<BudgetWriteResult>, kind: "add" | "update" | "remove",
-    draft?: EntryInput) {
+  function apply(change: Change) {
+    if (change.kind === "remove") return onRemove(change.original);
+    return change.original ? onUpdate(change.original, change.data) : onAdd(change.data);
+  }
+
+  async function write(change: Change) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setError("");
     try {
-      const result = await operation();
+      const result = await apply(change);
       if (result.status === "saved" || result.status === "unchanged") {
-        fallbackFocus.current = kind === "remove" || kind === "add" || !!draft && !!entry && draft.type !== entry.type;
+        fallbackFocus.current = change.kind === "remove" || !change.original || change.data.type !== entry?.type;
         if (result.status === "saved") {
-          onSuccess(kind, draft, kind === "remove" ? undefined : kind === "add" ? result.entryId : entry?.id);
+          if (change.kind === "remove") onSuccess({ kind: "remove" });
+          else onSuccess({
+            kind: change.original ? "update" : "add",
+            id: change.original?.id ?? result.entryId,
+            data: change.data,
+          });
         }
         dialog.current?.close();
-      } else if (result.status === "conflict" && draft) {
-        setConflict({ current: result.current, draft, operation: kind === "remove" ? "remove" : "update" });
-        setScreen("conflict");
+      } else if (result.status === "conflict") {
+        setScreen({ kind: "conflict", current: result.current, change });
       } else {
         setError(result.status === "invalid" && result.reason === "input"
           ? "Ce montant dépasse la plage de calcul autorisée. Réduis le montant et réessaie."
@@ -96,25 +109,11 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
     } finally { busyRef.current = false; setBusy(false); }
   }
 
-  function save(data: EntryInput) {
-    void write(() => entry ? onUpdate(entry, data) : onAdd(data), entry ? "update" : "add", data);
-  }
-
-  function remove() {
-    if (!entry) return;
-    const original = conflict?.operation === "remove" && screen === "conflict" ? conflict.current : entry;
-    if (original) void write(() => onRemove(original), "remove", original);
-  }
-
   function reapply() {
-    if (!conflict) return;
-    if (conflict.operation === "remove") {
-      if (conflict.current) void write(() => onRemove(conflict.current!), "remove", conflict.draft);
-    } else if (conflict.current) {
-      void write(() => onUpdate(conflict.current!, conflict.draft), "update", conflict.draft);
-    } else {
-      void write(() => onAdd(conflict.draft), "add", conflict.draft);
-    }
+    if (screen.kind !== "conflict") return;
+    const { change, current } = screen;
+    if (current) void write({ ...change, original: current });
+    else if (change.kind === "save") void write({ kind: "save", data: change.data });
   }
 
   return <dialog ref={dialog} aria-labelledby="entry-dialog-title"
@@ -123,8 +122,8 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
     className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] min-w-0 max-w-lg wrap-anywhere overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-[min(5vw,1.25rem)] text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7">
     <div className="mb-5 flex items-start justify-between gap-2">
       <h2 ref={heading} id="entry-dialog-title" tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-none">
-        {screen === "delete" ? "Supprimer l’entrée ?" : screen === "discard" ? "Abandonner la modification ?" :
-          screen === "conflict" ? "Conflit de modification" : entry ? "Modifier l’entrée" : "Ajouter une entrée"}
+        {screen.kind === "delete" ? "Supprimer l’entrée ?" : screen.kind === "discard" ? "Abandonner la modification ?" :
+          screen.kind === "conflict" ? "Conflit de modification" : entry ? "Modifier l’entrée" : "Ajouter une entrée"}
       </h2>
       <button type="button" aria-label="Fermer" disabled={busy} onClick={requestClose}
         className="grid size-[44px] shrink-0 place-items-center rounded-lg text-budget-muted hover:bg-budget-subtle">
@@ -132,43 +131,43 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
       </button>
     </div>
 
-    <div hidden={screen !== "form"}>
+    <div hidden={screen.kind !== "form"}>
       <EntryForm entry={entry} entries={snapshot.entries} initialType={initialType} busy={busy} canWrite={canEdit}
-        onDirtyChange={setDirty} onSubmit={save} onCancel={requestClose}
-        onRequestRemove={entry ? () => { setError(""); setScreen("delete"); } : undefined} />
+        onDirtyChange={setDirty} onSubmit={data => write({ kind: "save", original: entry, data })} onCancel={requestClose}
+        onRequestRemove={entry ? () => { setError(""); setScreen({ kind: "delete" }); } : undefined} />
     </div>
-    {screen === "delete" && entry && <div>
+    {screen.kind === "delete" && entry && <div>
       <p className="wrap-anywhere text-sm text-budget-muted">« {entry.label || entry.category} » sera retirée de ton budget.</p>
       <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <button type="button" disabled={busy} onClick={() => { setError(""); setScreen("form"); }} className="min-h-11 rounded-lg px-4 text-sm font-semibold hover:bg-budget-subtle">Annuler</button>
-        <button type="button" disabled={busy || !canEdit} onClick={remove} className="min-h-11 rounded-lg bg-budget-danger px-4 text-sm font-semibold text-budget-on-danger disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => { setError(""); setScreen({ kind: "form" }); }} className="min-h-11 rounded-lg px-4 text-sm font-semibold hover:bg-budget-subtle">Annuler</button>
+        <button type="button" disabled={busy || !canEdit} onClick={() => write({ kind: "remove", original: entry })} className="min-h-11 rounded-lg bg-budget-danger px-4 text-sm font-semibold text-budget-on-danger disabled:opacity-50">
           {busy ? "Enregistrement…" : "Supprimer l’entrée"}
         </button>
       </div>
     </div>}
-    {screen === "conflict" && conflict && <div className="space-y-3">
+    {screen.kind === "conflict" && <div className="space-y-3">
       <p className="text-sm text-budget-muted">Cette entrée a changé dans un autre onglet. Vérifie les versions avant de choisir.</p>
       {entry && <details className="rounded-lg border border-budget-line p-3"><summary className="cursor-pointer text-sm font-semibold">Version à l’ouverture</summary><div className="mt-2"><EntryValues entry={entry} /></div></details>}
       <div className="rounded-lg border border-budget-line p-3">
         <p className="mb-2 text-sm font-semibold">Version enregistrée</p>
-        {conflict.current ? <EntryValues entry={conflict.current} /> : <p className="text-sm">Cette entrée a été supprimée.</p>}
+        {screen.current ? <EntryValues entry={screen.current} /> : <p className="text-sm">Cette entrée a été supprimée.</p>}
       </div>
-      {conflict.operation === "update" && <div className="rounded-lg border border-budget-line p-3">
-        <p className="mb-2 text-sm font-semibold">Ma version</p><EntryValues entry={conflict.draft} />
+      {screen.change.kind === "save" && <div className="rounded-lg border border-budget-line p-3">
+        <p className="mb-2 text-sm font-semibold">Ma version</p><EntryValues entry={screen.change.data} />
       </div>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" disabled={busy} onClick={() => { dialog.current?.close(); }}
           className="min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-budget-subtle">Conserver la version enregistrée</button>
         <button type="button" disabled={busy || !canEdit} onClick={reapply}
           className="min-h-11 rounded-lg bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent disabled:opacity-50">
-          {busy ? "Enregistrement…" : conflict.operation === "remove" ? "Supprimer cette version" : conflict.current ? "Appliquer ma version" : "Créer une nouvelle entrée"}
+          {busy ? "Enregistrement…" : screen.change.kind === "remove" ? "Supprimer cette version" : screen.current ? "Appliquer ma version" : "Créer une nouvelle entrée"}
         </button>
       </div>
     </div>}
-    {screen === "discard" && <div>
+    {screen.kind === "discard" && <div>
       <p className="text-sm text-budget-muted">La modification en cours sera perdue.</p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={() => setScreen(previousScreen)} className="min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-budget-subtle">Continuer la modification</button>
+        <button type="button" onClick={() => setScreen(screen.previous)} className="min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-budget-subtle">Continuer la modification</button>
         <button type="button" onClick={() => { dialog.current?.close(); }} className="min-h-11 rounded-lg bg-budget-danger px-4 text-sm font-semibold text-budget-on-danger">Abandonner</button>
       </div>
     </div>}

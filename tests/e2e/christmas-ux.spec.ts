@@ -229,6 +229,61 @@ test("pour un seul proche, le bilan cible l’ajout de personne ou le retrait de
   await expect(card.getByRole("button", { name: /Retirer le complément historique/ })).toBeFocused();
 });
 
+async function holdChristmasLock(page: Page) {
+  await page.evaluate(key => new Promise<void>(ready => {
+    void navigator.locks.request(key, () => new Promise<void>(release => {
+      window.addEventListener("release-test-lock", () => release(), { once: true });
+      ready();
+    }));
+  }), key);
+}
+
+async function releaseUncontendedLock(page: Page) {
+  const waiting = await page.evaluate(async key => {
+    const { pending } = await navigator.locks.query();
+    window.dispatchEvent(new Event("release-test-lock"));
+    return pending?.some(lock => lock.name === key);
+  }, key);
+  expect(waiting).toBe(false);
+}
+
+test("un refus du verrou préserve le brouillon pour une nouvelle tentative", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Ajouter une personne" }).click();
+  const name = page.getByLabel("Nom ou prénom");
+  await name.fill("Mia");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.locks, "request", {
+      configurable: true,
+      value: () => Promise.reject(new Error("Denied")),
+    });
+  });
+  await name.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeFocused();
+  await expect(name).toHaveValue("Mia");
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(serializeChristmasBackup([edition]));
+  await page.evaluate(() => Reflect.deleteProperty(navigator.locks, "request"));
+  await name.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.reload();
+  await page.getByText("Gérer les personnes (4)").click();
+  await expect(page.getByRole("button", { name: "Retirer Mia" })).toBeVisible();
+});
+
+test("sans Web Locks, une version modifiée juste avant validation reste protégée", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { Object.defineProperty(navigator, "locks", { value: undefined }); });
+  await page.getByRole("button", { name: "Ajouter une personne" }).click();
+  const name = page.getByLabel("Nom ou prénom");
+  await name.fill("Mia");
+  const newer = serializeChristmasBackup([{ ...edition, year: 2027 }]);
+  await page.evaluate(({ key, newer }) => localStorage.setItem(key, newer), { key, newer });
+  await name.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("changé");
+  await expect(name).toHaveValue("Mia");
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(newer);
+});
+
 test("une nouvelle participation à zéro reste à corriger sans perdre le participant", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: /Ajouter une participation pour Léa/ }).click();
@@ -237,11 +292,13 @@ test("une nouvelle participation à zéro reste à corriger sans perdre le parti
   const amount = dialog.getByLabel(/Montant en euros/);
   await person.check();
   await amount.fill("0");
+  await holdChristmasLock(page);
   await amount.press("Enter");
   await expect(amount).toHaveAttribute("aria-invalid", "true");
   await expect(amount).toBeFocused();
   await expect(amount).toHaveAccessibleDescription(/supérieur à 0/);
   await expect(person).toBeChecked();
+  await releaseUncontendedLock(page);
   await amount.fill("5");
   await amount.press("Enter");
   await expect(dialog).toBeHidden();
@@ -257,9 +314,11 @@ test("une participation ramenée à zéro exige une confirmation de retrait", as
   const dialog = page.getByRole("dialog");
   const amount = dialog.getByLabel(/Montant en euros/);
   await amount.fill("0");
+  await holdChristmasLock(page);
   await amount.press("Enter");
   const keep = dialog.getByRole("button", { name: "Garder la ligne" });
   await expect(keep).toBeFocused();
+  await releaseUncontendedLock(page);
   await page.keyboard.press("Enter");
   await expect(keep).toBeHidden();
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(saved);
@@ -272,6 +331,19 @@ test("une participation ramenée à zéro exige une confirmation de retrait", as
   await page.reload();
   await expect(page.getByRole("article", { name: "Léa" })).toBeVisible();
   await expect(edit).toHaveCount(0);
+});
+
+test("un retrait sans focus sur le bouton d’ouverture revient au titre de la fiche", async ({ page }) => {
+  await open(page);
+  // Certains navigateurs n’accordent pas le focus aux boutons au clic.
+  await page.getByRole("button", { name: /Modifier la participation de Noé/ }).dispatchEvent("click");
+  const dialog = page.getByRole("dialog");
+  const remove = dialog.getByRole("button", { name: "Retirer la participation" });
+  await remove.click();
+  await expect(dialog.getByRole("button", { name: "Garder la ligne" })).toBeVisible();
+  await remove.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Léa", exact: true })).toBeFocused();
 });
 
 test("la navigation entre les fiches cible les titres à l’ajout, au retour et au retrait", async ({ page }) => {
@@ -323,12 +395,7 @@ test("deux validations concurrentes ne peuvent pas écraser la première écritu
     await tab.getByRole("button", { name: "Ajouter une personne" }).click();
     await tab.getByLabel("Nom ou prénom").fill(["Mia", "Lou"][index]);
   }
-  await page.evaluate(key => new Promise<void>(ready => {
-    void navigator.locks.request(key, () => new Promise<void>(release => {
-      window.addEventListener("release-test-lock", () => release(), { once: true });
-      ready();
-    }));
-  }), key);
+  await holdChristmasLock(page);
   await Promise.all([page, second].map(tab => tab.getByRole("button", { name: "Enregistrer" }).click()));
   await page.evaluate(() => window.dispatchEvent(new Event("release-test-lock")));
   await expect.poll(async () => (await page.getByRole("dialog").count()) + (await second.getByRole("dialog").count())).toBe(1);

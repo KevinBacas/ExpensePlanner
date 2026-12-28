@@ -19,7 +19,7 @@ interface ChristmasRecipientCardProps {
   recipient: ChristmasRecipient;
   people: ChristmasPerson[];
   edition: ChristmasEdition;
-  onCommand: (command: ChristmasCommand, expectedEdition?: ChristmasEdition) => ChristmasWriteResult;
+  onCommand: (command: ChristmasCommand, expectedEdition?: ChristmasEdition) => Promise<ChristmasWriteResult>;
   onAddPerson: () => void;
   resolution?: SettlementIssue | null;
   onReturnToSettlement?: () => void;
@@ -64,8 +64,8 @@ export function ChristmasRecipientCard({ headingId, recipient, people, edition, 
     return onCommand(command, openedEdition);
   }
 
-  function removePurchase(purchaseId: string): string | null {
-    const result = commandFromDialog({ type: "remove-purchase", recipientId: recipient.personId, purchaseId });
+  async function removePurchase(purchaseId: string) {
+    const result = await commandFromDialog({ type: "remove-purchase", recipientId: recipient.personId, purchaseId });
     return result === "saved" ? null : getWriteError(result);
   }
 
@@ -216,8 +216,8 @@ export function ChristmasRecipientCard({ headingId, recipient, people, edition, 
         : edition.recipients.length > 1 && <a className={`mt-3 underline underline-offset-4 ${textAction}`} href="#christmas-recipients">Retour aux destinataires</a>}
       {dialog?.kind === "remove-anomaly" ? (
         <ChristmasFormDialog title="Retirer cette anomalie ?" destructive submitLabel="Retirer la ligne" onClose={() => setDialog(null)}
-          onSubmit={() => {
-            const result = commandFromDialog({ type: "remove-anomaly", recipientId: recipient.personId, kind: dialog.fundingKind });
+          onSubmit={async () => {
+            const result = await commandFromDialog({ type: "remove-anomaly", recipientId: recipient.personId, kind: dialog.fundingKind });
             return result === "saved" ? null : getWriteError(result);
           }}>
           <p className="text-sm">Cette ligne historique sera retirée de la fiche.</p>
@@ -229,8 +229,8 @@ export function ChristmasRecipientCard({ headingId, recipient, people, edition, 
           destructive
           submitLabel="Retirer la fiche"
           onClose={() => setDialog(null)}
-          onSubmit={() => {
-            const result = commandFromDialog({ type: "remove-recipient", recipientId: recipient.personId });
+          onSubmit={async () => {
+            const result = await commandFromDialog({ type: "remove-recipient", recipientId: recipient.personId });
             return result === "saved" ? null : getWriteError(result);
           }}
         >

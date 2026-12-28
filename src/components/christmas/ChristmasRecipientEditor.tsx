@@ -20,7 +20,7 @@ interface ChristmasRecipientEditorProps {
   edit: RecipientEdit;
   recipient: ChristmasRecipient;
   edition: ChristmasEdition;
-  onCommand: (command: ChristmasCommand) => ChristmasWriteResult;
+  onCommand: (command: ChristmasCommand) => Promise<ChristmasWriteResult>;
   onClose: () => void;
 }
 
@@ -40,16 +40,11 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
     delivery: "Remise du reste à offrir à",
   }[edit.kind] + " " + names.get(recipient.personId);
 
-  function submit(form: FormData): ChristmasFormResult {
+  async function submit(form: FormData): Promise<ChristmasFormResult> {
     const personId = String(form.get("person") ?? "");
     let command: ChristmasCommand;
     const recipientId = recipient.personId;
 
-    if (form.get("action") === "remove" && (edit.kind === "pledge" || edit.kind === "overrun") && edit.row) {
-      const result = onCommand({ type: edit.kind === "pledge" ? "set-pledge" : "set-overrun",
-        recipientId, personId: edit.row.personId, cents: 0 });
-      return result === "saved" ? null : getWriteError(result);
-    }
     switch (edit.kind) {
       case "purchase": {
         const label = String(form.get("label") ?? "").trim();
@@ -73,9 +68,10 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
       case "overrun": {
         const participant = edit.row?.personId ?? personId;
         if (!participant) return "Choisis une personne.";
-        const cents = parseEuroCents(String(form.get("amount") ?? ""));
-        if (cents === 0 && edit.row) return { kind: "confirm-removal" };
-        if (cents === null || cents === 0) {
+        const removing = edit.row && form.get("action") === "remove";
+        const cents = removing ? 0 : parseEuroCents(String(form.get("amount") ?? ""));
+        if (cents === 0 && edit.row && !removing) return { kind: "confirm-removal" };
+        if (cents === null || (cents === 0 && !edit.row)) {
           setInvalidAmount(true);
           return { kind: "field-error" };
         }
@@ -90,7 +86,7 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
       }
     }
 
-    const result = onCommand(command);
+    const result = await onCommand(command);
     return result === "saved" ? null : getWriteError(result);
   }
 

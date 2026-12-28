@@ -113,6 +113,29 @@ test("un budget corrompu est téléchargeable tel quel et peut être restauré",
   await expect(page.getByRole("button", { name: "Ajouter une entrée" })).toBeVisible();
 });
 
+test("une lecture de sauvegarde tardive laisse la modification en cours au premier plan", async ({ page }) => {
+  await openBudget(page);
+  await page.evaluate(() => {
+    const read = File.prototype.text;
+    File.prototype.text = async function () {
+      await new Promise<void>(resolve => window.addEventListener("finish-file", () => resolve(), { once: true }));
+      return read.call(this);
+    };
+  });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "vide.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, entries: [] })),
+  });
+  await expect(page.getByText("Lecture en cours…")).toBeVisible();
+  await editAmount(page, "Loyer", "550");
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-file")));
+  await expect(page.getByText("Lecture en cours…")).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  const amount = page.getByRole("textbox", { name: "Montant (€)" });
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveValue("550");
+});
+
 test("une sauvegarde vide annonce les entrées qui seront supprimées avant confirmation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openBudget(page);

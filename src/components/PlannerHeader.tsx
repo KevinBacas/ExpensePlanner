@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { BudgetIcon } from "./BudgetIcon";
+import { BudgetIcon } from "@/components/BudgetIcon";
 
 interface PlannerHeaderProps {
   active: "budget" | "christmas";
@@ -21,15 +20,16 @@ export function PlannerHeader({ active }: PlannerHeaderProps) {
           <span translate="no" className="sr-only min-[30rem]:not-sr-only">Expense Planner</span>
         </div>
         <nav aria-label="Navigation principale" className="flex flex-wrap gap-1">
+          {/* A document navigation lets beforeunload protect drafts on Back and Forward. */}
           {sections.map(({ id, href, label }) => (
-            <Link
+            <a
               key={id}
               href={href}
               aria-current={active === id ? "page" : undefined}
               className={`inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium wrap-anywhere hover:bg-budget-subtle sm:px-3 ${active === id ? "bg-budget-subtle text-budget-ink" : "text-budget-muted"}`}
             >
               {label}
-            </Link>
+            </a>
           ))}
         </nav>
       </div>

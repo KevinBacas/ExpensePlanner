@@ -4,13 +4,6 @@ import type { ChristmasEdition } from "./types";
 
 export const CHRISTMAS_STORAGE_KEY = "couple-expense-preview:christmas:v1";
 
-// Keep the version check and the write in one critical section across tabs.
-// Older browsers still check the stored version immediately before writing.
-export async function withChristmasWriteLock<T>(operation: () => T): Promise<T> {
-  if (!navigator.locks?.request) return operation();
-  return navigator.locks.request(CHRISTMAS_STORAGE_KEY, { mode: "exclusive" }, operation);
-}
-
 export interface ChristmasStoreSnapshot {
   status: "loading" | "ready" | "invalid" | "unavailable";
   editions: ChristmasEdition[];
@@ -18,14 +11,26 @@ export interface ChristmasStoreSnapshot {
 
 export type ChristmasWriteResult = "saved" | "changed" | "invalid" | "failed";
 
+type ChristmasWrite =
+  | { kind: "save"; edition: ChristmasEdition }
+  | { kind: "restore"; editions: ChristmasEdition[] };
+
+type ChristmasLock = (operation: () => ChristmasWriteResult) => Promise<ChristmasWriteResult>;
+
+async function withChristmasWriteLock(operation: () => ChristmasWriteResult) {
+  const locks = globalThis.navigator?.locks;
+  if (!locks?.request) return operation();
+  return locks.request(CHRISTMAS_STORAGE_KEY, { mode: "exclusive" }, operation);
+}
+
 export interface ChristmasStore {
   getSnapshot: () => ChristmasStoreSnapshot;
   subscribe: (listener: () => void) => () => void;
   refresh: () => ChristmasStoreSnapshot;
   isCurrent: (expected: ChristmasStoreSnapshot) => boolean;
   getRawData: () => string | null;
-  saveEdition: (edition: ChristmasEdition, expected?: ChristmasStoreSnapshot) => ChristmasWriteResult;
-  restore: (editions: ChristmasEdition[], expected?: ChristmasStoreSnapshot) => ChristmasWriteResult;
+  saveEdition: (edition: ChristmasEdition, expected?: ChristmasStoreSnapshot) => Promise<ChristmasWriteResult>;
+  restore: (editions: ChristmasEdition[], expected?: ChristmasStoreSnapshot) => Promise<ChristmasWriteResult>;
 }
 
 const SERVER_SNAPSHOT: ChristmasStoreSnapshot = { status: "loading", editions: [] };
@@ -34,7 +39,10 @@ export function getChristmasServerSnapshot(): ChristmasStoreSnapshot {
   return SERVER_SNAPSHOT;
 }
 
-export function createChristmasStore(getStorage: () => Pick<Storage, "getItem" | "setItem">): ChristmasStore {
+export function createChristmasStore(
+  getStorage: () => Pick<Storage, "getItem" | "setItem">,
+  withLock: ChristmasLock = withChristmasWriteLock,
+): ChristmasStore {
   const listeners = new Set<() => void>();
   let snapshot = SERVER_SNAPSHOT;
   let saved: string | null = null;
@@ -77,18 +85,32 @@ export function createChristmasStore(getStorage: () => Pick<Storage, "getItem" |
     return refresh() === expected;
   }
 
-  function restore(editions: ChristmasEdition[], expected = getSnapshot()): ChristmasWriteResult {
+  function write(change: ChristmasWrite, expected: ChristmasStoreSnapshot): ChristmasWriteResult {
     if (!isCurrent(expected)) return "changed";
-    if (snapshot.status === "unavailable") return "failed";
+    if (expected.status === "unavailable") return "failed";
+
+    let editions: ChristmasEdition[];
+    if (change.kind === "save") {
+      if (expected.status !== "ready") return "invalid";
+      const { edition } = change;
+      if (!isChristmasEditionList([edition])) return "invalid";
+      const previous = expected.editions.find(({ year }) => year === edition.year);
+      if (!isAllowedTransition(previous, edition)) return "invalid";
+      editions = previous
+        ? expected.editions.map(existing => existing === previous ? edition : existing)
+        : [...expected.editions, edition];
+    } else {
+      editions = change.editions;
+    }
     if (!isChristmasEditionList(editions)) return "invalid";
     editions = editions.map(normalizeEdition);
     try {
+      const serialized = serializeChristmasBackup(editions);
       const storage = getStorage();
       if (storage.getItem(CHRISTMAS_STORAGE_KEY) !== saved) {
         refresh();
         return "changed";
       }
-      const serialized = serializeChristmasBackup(editions);
       storage.setItem(CHRISTMAS_STORAGE_KEY, serialized);
       saved = serialized;
     } catch {
@@ -97,6 +119,14 @@ export function createChristmasStore(getStorage: () => Pick<Storage, "getItem" |
     snapshot = { status: "ready", editions };
     notify();
     return "saved";
+  }
+
+  async function commit(change: ChristmasWrite, expected: ChristmasStoreSnapshot): Promise<ChristmasWriteResult> {
+    try {
+      return await withLock(() => write(change, expected));
+    } catch {
+      return "failed";
+    }
   }
 
   function onStorage(event: StorageEvent) {
@@ -132,17 +162,11 @@ export function createChristmasStore(getStorage: () => Pick<Storage, "getItem" |
       };
     },
     saveEdition(edition, expected = getSnapshot()) {
-      if (!isCurrent(expected)) return "changed";
-      const current = getSnapshot();
-      if (current.status !== "ready") return current.status === "invalid" ? "invalid" : "failed";
-      if (!isChristmasEditionList([edition])) return "invalid";
-      if (!isAllowedTransition(current.editions.find(({ year }) => year === edition.year), edition)) return "invalid";
-      const editions = current.editions.some(({ year }) => year === edition.year)
-        ? current.editions.map((existing) => existing.year === edition.year ? edition : existing)
-        : [...current.editions, edition];
-      return restore(editions, expected);
+      return commit({ kind: "save", edition }, expected);
     },
-    restore,
+    restore(editions, expected = getSnapshot()) {
+      return commit({ kind: "restore", editions }, expected);
+    },
   };
 }
 

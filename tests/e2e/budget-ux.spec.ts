@@ -106,6 +106,27 @@ test("un brouillon de catégorie dans un autre type est protégé à la fermetur
   await expect(dialog.getByLabel("Nouvelle catégorie")).toHaveValue("Redevances");
 });
 
+test("une catégorie prédéfinie masquée est protégée jusqu’au retour au choix initial", async ({ page }) => {
+  await open(page, [rent]);
+  await page.getByRole("button", { name: "Ajouter une entrée" }).tap();
+  const dialog = page.getByRole("dialog");
+  const income = dialog.getByText("Revenu", { exact: true });
+  const expense = dialog.getByText("Dépense", { exact: true });
+  const category = dialog.getByLabel("Catégorie", { exact: true });
+  await income.tap();
+  const initial = await category.inputValue();
+  await category.selectOption({ label: "Prime" });
+  await expense.tap();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Continuer la modification" }).click();
+  await income.tap();
+  await expect(category).toHaveValue("Prime");
+  await category.selectOption(initial);
+  await expense.tap();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 test("changer de type puis revenir à la dépense conserve sa catégorie enregistrée", async ({ page }) => {
   await open(page, [insurance]);
   await page.getByRole("button", { name: /Modifier Maison/ }).tap();
@@ -190,6 +211,23 @@ test("le focus revient à la restauration après annulation au clavier", async (
   await expect(page.getByRole("button", { name: /Modifier Loyer/ })).toBeVisible();
 });
 
+test("la saisie refuse un format non décimal et enregistre le demi-centime affiché", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Ajouter ma première entrée" }).click();
+  const dialog = page.getByRole("dialog");
+  const amount = dialog.getByLabel("Montant (€)");
+  await amount.fill("0x10");
+  await amount.press("Enter");
+  await expect(amount).toHaveAttribute("aria-invalid", "true");
+  await expect(amount).toBeFocused();
+  await amount.fill("1,005");
+  await expect(dialog).toContainText(/arrondi.*1,01/);
+  await amount.press("Enter");
+  await expect(dialog).toBeHidden();
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+  expect(saved[0].amount).toBe(1.01);
+});
+
 test("un montant historique reste exact à la modification et dans la sauvegarde", async ({ page }) => {
   await open(page, [{ ...rent, amount: 0.015 }]);
   await page.getByRole("button", { name: /Modifier Loyer/ }).click();
@@ -204,6 +242,14 @@ test("un montant historique reste exact à la modification et dans la sauvegarde
   await page.getByRole("button", { name: /Sauvegarder le budget/ }).click();
   const path = await (await download).path();
   expect(JSON.parse(await readFile(path, "utf8")).entries[0].amount).toBe(0.015);
+  await page.getByRole("button", { name: "Année", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Dépenses · 0,24/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Loyer .*0,24/ })).toBeVisible();
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Markdown/ }).click();
+  const markdown = await readFile(await (await exported).path(), "utf8");
+  expect(markdown).toContain("| Dépenses | 0,24");
+  expect(markdown).toContain("| Dépenses | Loyer / Crédit | 0,24");
 });
 
 test("la confirmation mène à la dernière des 101 entrées", async ({ page }) => {

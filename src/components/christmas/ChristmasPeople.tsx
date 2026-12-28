@@ -14,8 +14,8 @@ interface ChristmasPeopleProps {
   edition: ChristmasEdition;
   addingPerson: boolean;
   onAddingPersonChange: (adding: boolean) => void;
-  onCommand: (command: ChristmasCommand, expectedEdition?: ChristmasEdition) => ChristmasWriteResult;
-  onRemovePerson: (plan: RemovalPlan, expectedEdition?: ChristmasEdition) => ChristmasWriteResult;
+  onCommand: (command: ChristmasCommand, expectedEdition?: ChristmasEdition) => Promise<ChristmasWriteResult>;
+  onRemovePerson: (plan: RemovalPlan, expectedEdition?: ChristmasEdition) => Promise<ChristmasWriteResult>;
 }
 type PersonEdit = { kind: "rename"; person: ChristmasPerson } | { kind: "remove"; plan: RemovalPlan };
 
@@ -31,14 +31,14 @@ export function ChristmasPeople({ edition, addingPerson, onAddingPersonChange, o
     if (plan.ok) { setOpenedEdition(edition); setPersonEdit({ kind: "remove", plan }); }
   }
 
-  function save(form: FormData): string | null {
+  async function save(form: FormData) {
     if (!edit) return null;
     let result: ChristmasWriteResult;
     if (edit.kind === "remove") {
-      result = onRemovePerson(edit.plan, openedEdition);
+      result = await onRemovePerson(edit.plan, openedEdition);
     } else {
       const name = String(form.get("name") ?? "").trim();
-      result = onCommand(edit.kind === "add" ? { type: "add-person", personId: createLocalId(), name }
+      result = await onCommand(edit.kind === "add" ? { type: "add-person", personId: createLocalId(), name }
         : { type: "rename-person", personId: edit.person.id, name }, edit.kind === "add" ? edition : openedEdition);
     }
     return result === "saved" ? null : getWriteError(result);

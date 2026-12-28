@@ -11,18 +11,21 @@ import { downloadChristmasEditions, getWriteError, secondaryAction, textAction }
 
 interface ChristmasBackupActionsProps {
   snapshot: ChristmasStoreSnapshot;
-  onRestore: (editions: ChristmasEdition[], expected: ChristmasStoreSnapshot) => ChristmasWriteResult;
+  onRestore: (editions: ChristmasEdition[], expected: ChristmasStoreSnapshot) => Promise<ChristmasWriteResult>;
   isCurrent: (expected: ChristmasStoreSnapshot) => boolean;
   getRawData: () => string | null;
   refresh: () => ChristmasStoreSnapshot;
   suspended: boolean;
 }
 
+type Replacement =
+  | { kind: "restore"; editions: ChristmasEdition[]; expected: ChristmasStoreSnapshot }
+  | { kind: "reset"; expected: ChristmasStoreSnapshot };
+
 export function ChristmasBackupActions({ snapshot, onRestore, isCurrent, getRawData, refresh, suspended }: ChristmasBackupActionsProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
-  const [pending, setPending] = useState<{ editions: ChristmasEdition[]; expected: ChristmasStoreSnapshot } | null>(null);
-  const [reset, setReset] = useState<ChristmasStoreSnapshot | null>(null);
+  const [pending, setPending] = useState<Replacement | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const canDownload = snapshot.status === "ready" && snapshot.editions.length > 0;
@@ -71,7 +74,7 @@ export function ChristmasBackupActions({ snapshot, onRestore, isCurrent, getRawD
         setError("Une saisie est en cours. Termine-la puis sélectionne à nouveau la sauvegarde.");
         return;
       }
-      setPending({ editions, expected });
+      setPending({ kind: "restore", editions, expected });
     } catch {
       setError("Ce fichier n’est pas une sauvegarde JSON valide de Noël.");
     } finally {
@@ -98,49 +101,39 @@ export function ChristmasBackupActions({ snapshot, onRestore, isCurrent, getRawD
             setMessage(next.status === "invalid" ? "Les données de Noël restent illisibles." : "Données de Noël actualisées.");
           }}>Réessayer la lecture</button>
           <button type="button" className={secondaryAction} disabled={suspended} onClick={() => {
-            if (checkCurrent()) setReset(snapshot);
+            if (checkCurrent()) setPending({ kind: "reset", expected: snapshot });
           }}>Réinitialiser Noël</button>
         </>}
       </div>
       {error && <p role="alert" className="mt-2 text-sm text-budget-danger">{error}</p>}
       <p role="status" className={message ? "mt-2 text-sm text-budget-ink" : "sr-only"}>{message}</p>
-      {pending !== null && (
+      {pending && (
         <ChristmasFormDialog
-          title="Restaurer Noël"
-          destructive={replacing}
-          submitLabel={replacing ? "Remplacer et restaurer" : "Confirmer la restauration"}
+          title={pending.kind === "reset" ? "Réinitialiser Noël ?" : "Restaurer Noël"}
+          destructive={pending.kind === "reset" || replacing}
+          submitLabel={pending.kind === "reset" ? "Confirmer la réinitialisation"
+            : replacing ? "Remplacer et restaurer" : "Confirmer la restauration"}
           onClose={() => setPending(null)}
-          onSubmit={() => {
-            const result = onRestore(pending.editions, pending.expected);
+          onSubmit={async () => {
+            const result = await onRestore(pending.kind === "reset" ? [] : pending.editions, pending.expected);
             if (result !== "saved") return getWriteError(result);
-            setMessage("Éditions de Noël restaurées.");
+            setMessage(pending.kind === "reset" ? "Données de Noël réinitialisées." : "Éditions de Noël restaurées.");
             return null;
           }}
         >
-          <p className="text-sm text-budget-muted">Ce fichier contient {pending.editions.length} {pending.editions.length === 1 ? "édition" : "éditions"}.</p>
-          {pending.editions.filter(e => getFundingAnomalies(e).length > 0).map(e => (
-            <p key={e.year} className="text-sm text-budget-muted">Noël {e.year} contient {getFundingAnomalies(e).length} anomalie(s) de financement à corriger. Les lignes seront conservées.</p>
-          ))}
-          {replacing && <p className="text-sm text-budget-muted">La restauration remplacera les données de Noël de ce navigateur.</p>}
-          {canDownload && <button type="button" className={textAction} disabled={suspended} onClick={download}>Télécharger les éditions actuelles</button>}
+          {pending.kind === "reset" ? (
+            <p className="text-sm text-budget-muted">Toutes les données de Noël de ce navigateur seront supprimées. Le budget personnel restera intact.</p>
+          ) : (
+            <>
+              <p className="text-sm text-budget-muted">Ce fichier contient {pending.editions.length} {pending.editions.length === 1 ? "édition" : "éditions"}.</p>
+              {pending.editions.filter(e => getFundingAnomalies(e).length > 0).map(e => (
+                <p key={e.year} className="text-sm text-budget-muted">Noël {e.year} contient {getFundingAnomalies(e).length} anomalie(s) de financement à corriger. Les lignes seront conservées.</p>
+              ))}
+              {replacing && <p className="text-sm text-budget-muted">La restauration remplacera les données de Noël de ce navigateur.</p>}
+              {canDownload && <button type="button" className={textAction} disabled={suspended} onClick={download}>Télécharger les éditions actuelles</button>}
+            </>
+          )}
           {snapshot.status === "invalid" && <button type="button" className={textAction} disabled={suspended} onClick={downloadRaw}>Télécharger les données brutes de Noël</button>}
-        </ChristmasFormDialog>
-      )}
-      {reset !== null && (
-        <ChristmasFormDialog
-          title="Réinitialiser Noël ?"
-          destructive
-          submitLabel="Confirmer la réinitialisation"
-          onClose={() => setReset(null)}
-          onSubmit={() => {
-            const result = onRestore([], reset);
-            if (result !== "saved") return getWriteError(result);
-            setMessage("Données de Noël réinitialisées.");
-            return null;
-          }}
-        >
-          <p className="text-sm text-budget-muted">Toutes les données de Noël de ce navigateur seront supprimées. Le budget personnel restera intact.</p>
-          <button type="button" className={textAction} disabled={suspended} onClick={downloadRaw}>Télécharger les données brutes de Noël</button>
         </ChristmasFormDialog>
       )}
     </section>
