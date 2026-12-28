@@ -42,3 +42,7 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# Local Impeccable engine and personal preferences
+/.impeccable/cache/
+/.impeccable/config.local.json

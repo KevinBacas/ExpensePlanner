@@ -1,0 +1,79 @@
+{
+  "sources": {
+    "matt": "https://github.com/mattpocock/skills/tree/a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+    "ui": "https://github.com/pbakaus/impeccable/tree/4216d6b1d942f86182a098b63badabaff4019138",
+    "vercel": "https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97"
+  },
+  "skills": {
+    "code-review": {
+      "source": "matt",
+      "path": "skills/engineering/code-review",
+      "sha256": "cc91c17db02101e7593d7b2515d7b3c6043e132359338a6a6e5b3cbfea938213"
+    },
+    "codebase-design": {
+      "source": "matt",
+      "path": "skills/engineering/codebase-design",
+      "sha256": "0a57a7b4fa0476cbdbda8c6c3a1f8e36e825b31d43f5a5fdd889897066ed08df"
+    },
+    "domain-modeling": {
+      "source": "matt",
+      "path": "skills/engineering/domain-modeling",
+      "sha256": "042d4251acec12d698dbc5c1c8d920d11b8222018ef5d3bb0a7191a430029d66"
+    },
+    "grill-with-docs": {
+      "source": "matt",
+      "path": "skills/engineering/grill-with-docs",
+      "sha256": "13331063a727fcd44664ca1f43bcfff2f9f878755c6f566729f39e0f778524a9"
+    },
+    "grilling": {
+      "source": "matt",
+      "path": "skills/productivity/grilling",
+      "sha256": "09e16866433276d54c96fa148e2c144bbe4faa7fb00d3352170298f8a43b748b"
+    },
+    "impeccable": {
+      "source": "ui",
+      "path": ".agents/skills/impeccable",
+      "sha256": "987e3069fe7853fc3ccf092637371c98f71bd15c6ac34e8e32060bcbea4415cb"
+    },
+    "improve-codebase-architecture": {
+      "source": "matt",
+      "path": "skills/engineering/improve-codebase-architecture",
+      "sha256": "23fcc942a1c9b1092c16682199a135c16be9b91517ae73a7757afb7a7c6f906d"
+    },
+    "pr": {
+      "source": "matt",
+      "path": "skills/engineering/pr",
+      "sha256": "b518342f988956398ded2f0f72334544e23d1760ae6e6bdaf154d97ac4a10911"
+    },
+    "retro": {
+      "source": "matt",
+      "path": "skills/engineering/retro",
+      "sha256": "e84a583f49df94579f1510b2e6661b3e995ada55c3fae5987d364a7a575754be"
+    },
+    "to-spec": {
+      "source": "matt",
+      "path": "skills/engineering/to-spec",
+      "sha256": "2e2f08c849b35faf2cd8630c50cc045299e4482af584e9c1a8ea9321ec2d1ea5"
+    },
+    "vercel-composition-patterns": {
+      "source": "vercel",
+      "path": "skills/composition-patterns",
+      "sha256": "0b7ee58bb15bde3f765ce5e40cf7fec39fef22fd7c45d7778caa0666d7b61b48"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel",
+      "path": "skills/react-best-practices",
+      "sha256": "4e01fca17561477866874bb83749d5362081bc206ae64a3a4609dc97c7ccd863"
+    },
+    "web-design-guidelines": {
+      "source": "vercel",
+      "path": "skills/web-design-guidelines",
+      "sha256": "f589dae3ac98a7fd111d92c898e6b7fd77b402e565d6193fe20209b28c40e2e7"
+    },
+    "writing-for-agents": {
+      "source": "matt",
+      "path": "skills/productivity/writing-for-agents",
+      "sha256": "7e67535f9196abe5dba070f86db40ce71bdabddc9cca4326383bda0b5a49915b"
+    }
+  }
+}

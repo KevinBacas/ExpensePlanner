@@ -31,5 +31,5 @@
 - Run locally with `npm run dev`.
 - Run linting with `npm run lint`.
 - Validate production behavior and TypeScript with `npm run build`.
-- There is currently no test runner. If tests are introduced, add and document an npm test script rather than claiming tests were run.
-- Before completing code changes, run the relevant tests when available, then `npm run lint` and `npm run build`.
+- Follow [CODING_STANDARDS.md](../CODING_STANDARDS.md) for code review and validation. Run `npm test` for Node tests and `npm run test:e2e` for Playwright after building.
+- Check the project-local skill inventory with `npm run skills:check` after skill changes.

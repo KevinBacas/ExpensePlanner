@@ -139,6 +139,14 @@ Les tests navigateur démarrent le build local sur le port 3217 et utilisent des
 | `npm run lint` | Vérifie le code avec ESLint. |
 | `npm test` | Vérifie la persistance du budget et le modèle métier de Noël. |
 | `npm run test:e2e` | Vérifie les parcours de données dans Chromium sur un build local. |
+| `npm run skills:check` | Contrôle les noms et le contenu des skills locaux, hors ligne. |
+
+## Repères pour contribuer
+
+- [Produit](PRODUCT.md) et [design Pin et ivoire](DESIGN.md)
+- [Glossaire](GLOSSARY.md) et [décisions d’architecture](docs/adr/)
+- [Conventions de développement](CODING_STANDARDS.md) et [consignes des agents](AGENTS.md)
+- [Inventaire, mise à jour et réutilisation privée des skills](docs/agents/skills.md)
 
 ## Stack technique
 

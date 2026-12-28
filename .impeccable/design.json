@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-28T14:32:37.208Z",
+  "title": "Design System: Expense Planner",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Pin",
+        "canonical": "#254e40",
+        "tonalRamp": [
+          "oklch(15% 0.016 169)",
+          "oklch(26% 0.034 169)",
+          "oklch(38% 0.047 169)",
+          "oklch(49% 0.053 169)",
+          "oklch(61% 0.053 169)",
+          "oklch(72% 0.045 169)",
+          "oklch(84% 0.029 169)",
+          "oklch(95% 0.011 169)"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Fond",
+        "canonical": "#f3f4ec",
+        "tonalRamp": [
+          "oklch(15% 0.003 112)",
+          "oklch(26% 0.007 112)",
+          "oklch(38% 0.010 112)",
+          "oklch(49% 0.011 112)",
+          "oklch(61% 0.011 112)",
+          "oklch(72% 0.009 112)",
+          "oklch(84% 0.006 112)",
+          "oklch(95% 0.002 112)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Ivoire",
+        "canonical": "#fffef8",
+        "tonalRamp": [
+          "oklch(15% 0.002 99)",
+          "oklch(26% 0.005 99)",
+          "oklch(38% 0.007 99)",
+          "oklch(49% 0.008 99)",
+          "oklch(61% 0.008 99)",
+          "oklch(72% 0.007 99)",
+          "oklch(84% 0.004 99)",
+          "oklch(95% 0.002 99)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#202b25",
+        "tonalRamp": [
+          "oklch(15% 0.006 161)",
+          "oklch(26% 0.012 161)",
+          "oklch(38% 0.017 161)",
+          "oklch(49% 0.019 161)",
+          "oklch(61% 0.019 161)",
+          "oklch(72% 0.016 161)",
+          "oklch(84% 0.010 161)",
+          "oklch(95% 0.004 161)"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Erreur",
+        "canonical": "#8a3b31",
+        "tonalRamp": [
+          "oklch(15% 0.033 29)",
+          "oklch(26% 0.072 29)",
+          "oklch(38% 0.099 29)",
+          "oklch(49% 0.110 29)",
+          "oklch(61% 0.110 29)",
+          "oklch(72% 0.094 29)",
+          "oklch(84% 0.061 29)",
+          "oklch(95% 0.022 29)"
+        ]
+      },
+      "on-accent": {
+        "role": "neutral",
+        "displayName": "Texte sur pin",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(26% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(49% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Enregistrer",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action de formulaire",
+      "html": "<button type=\"button\" class=\"ds-button-primary\">Enregistrer</button>",
+      "css": ".ds-button-primary{box-sizing:border-box;min-height:44px;border-radius:8px;font:500 14px Geist,Arial,sans-serif;cursor:pointer;border:none;background:#254e40;color:#fff;padding:0 16px;font-weight:600}.ds-button-primary:hover{background:#1d4034}.ds-button-primary:disabled{opacity:.5}.ds-button-primary:focus-visible{outline:2px solid #254e40;outline-offset:3px}.ds-button-primary:active{filter:brightness(.95)}"
+    },
+    {
+      "name": "Annuler",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Action de formulaire",
+      "html": "<button type=\"button\" class=\"ds-button-secondary\">Annuler</button>",
+      "css": ".ds-button-secondary{box-sizing:border-box;min-height:44px;border-radius:8px;font:500 14px Geist,Arial,sans-serif;cursor:pointer;border:1px solid #d5ded1;background:#fffef8;color:#202b25;padding:0 12px;font-weight:500}.ds-button-secondary:hover{background:#e9eee5}.ds-button-secondary:disabled{opacity:.5}.ds-button-secondary:focus-visible{outline:2px solid #254e40;outline-offset:3px}.ds-button-secondary:active{filter:brightness(.95)}"
+    },
+    {
+      "name": "Supprimer",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Action de formulaire",
+      "html": "<button type=\"button\" class=\"ds-button-danger\">Supprimer</button>",
+      "css": ".ds-button-danger{box-sizing:border-box;min-height:44px;border-radius:8px;font:500 14px Geist,Arial,sans-serif;cursor:pointer;border:none;background:#8a3b31;color:#fff;padding:0 16px;font-weight:600}.ds-button-danger:hover{background:#702b25}.ds-button-danger:disabled{opacity:.5}.ds-button-danger:focus-visible{outline:2px solid #254e40;outline-offset:3px}.ds-button-danger:active{filter:brightness(.95)}"
+    },
+    {
+      "name": "Montant",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Saisie en euros",
+      "html": "<label class=\"ds-label\">Montant (€)<input class=\"ds-field\" inputmode=\"decimal\" value=\"125,00\"></label>",
+      "css": ".ds-label{font:500 14px Geist,Arial,sans-serif;color:#202b25}.ds-field{box-sizing:border-box;min-height:44px;border-radius:8px;font:500 14px Geist,Arial,sans-serif;cursor:pointer;display:block;cursor:text;border:1px solid #78877b;padding:0 12px;color:#202b25;background:#fffef8;font-size:16px;margin-top:4px}.ds-field:hover{border-color:#254e40}.ds-field:focus-visible{outline:2px solid #254e40;outline-offset:3px}.ds-field:active{filter:brightness(.95)}"
+    },
+    {
+      "name": "Période",
+      "kind": "nav",
+      "refersTo": "period",
+      "description": "Sélection du mois type ou de la projection annuelle",
+      "html": "<div class=\"ds-periods\" role=\"group\" aria-label=\"Période\"><button class=\"ds-period\" aria-pressed=\"true\">Mois type</button><button class=\"ds-period\" aria-pressed=\"false\">Année</button></div>",
+      "css": ".ds-periods{display:flex;gap:4px;padding:4px;border:1px solid #d5ded1;background:#e9eee5;border-radius:12px}.ds-period{box-sizing:border-box;min-height:44px;border-radius:8px;font:500 14px Geist,Arial,sans-serif;cursor:pointer;flex:1;background:transparent;color:#54635a;border:0;font-weight:600}.ds-period:hover{color:#202b25}.ds-period[aria-pressed=true]{background:#254e40;color:white}.ds-period:focus-visible{outline:2px solid #254e40;outline-offset:3px}.ds-period:active{filter:brightness(.95)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Pin et ivoire",
+    "overview": "Un montant se lit avec sa période et son libellé. Sur les deux écrans, l’action courante se repère rapidement et la personne peut remonter du total au détail sans perdre sa place.",
+    "keyCharacteristics": [
+      "Surfaces claires et contours fins.",
+      "Montants lisibles et libellés explicites.",
+      "Actions accessibles au pouce et au clavier."
+    ],
+    "rules": [],
+    "dos": [
+      "Do Vérifier les deux thèmes, les noms longs et les montants à plusieurs chiffres.",
+      "Do Afficher la période près du montant et indiquer comment résoudre une erreur."
+    ],
+    "donts": [
+      "Don't Distinguer une dépense ou une erreur par la couleur seule.",
+      "Don't Tronquer un montant pour faire tenir une rangée."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "5cdc333f003a0bdd0d695e839a176ecdcdb127c229be182842dbc9d6120ec71e"
+  }
+}
