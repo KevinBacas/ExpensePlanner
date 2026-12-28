@@ -29,7 +29,7 @@ const ADD_LABELS: Record<EntryType, string> = {
 };
 
 const ENTRY_STYLES: Record<EntryType, { icon: string; sign: string }> = {
-  income: { icon: "bg-budget-positive text-budget-income", sign: "+" },
+  income: { icon: "bg-budget-income-tint text-budget-income", sign: "+" },
   expense: { icon: "bg-budget-expense-tint text-budget-expense", sign: "−" },
   saving: { icon: "bg-budget-saving-tint text-budget-saving", sign: "−" },
 };

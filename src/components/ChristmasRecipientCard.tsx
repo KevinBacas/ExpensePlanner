@@ -35,6 +35,7 @@ export function ChristmasRecipientCard({ headingId, recipient, people, edition, 
   const names = getPersonNames(people);
   const name = names.get(recipient.personId);
   const { plannedCents, spentCents, remainderCents, overrunCents } = getRecipientTotals(recipient);
+  const hasOverrun = overrunCents > 0;
   const [dialog, setDialog] = useState<RecipientEdit | { kind: "remove" } | { kind: "remove-anomaly"; fundingKind: "pledge" | "overrun" } | { kind: "remove-purchase"; purchaseId: string } | null>(null);
   const allocatedOverrun = recipient.overrunShares.reduce((sum, share) => sum + share.cents, 0);
   const unallocatedOverrun = overrunCents - allocatedOverrun;
@@ -84,9 +85,11 @@ export function ChristmasRecipientCard({ headingId, recipient, people, edition, 
           <dt className="text-sm text-budget-muted">Achats avancés</dt>
           <dd className="wrap-anywhere text-lg font-semibold tabular-nums">{formatGiftMoney(spentCents)}</dd>
         </div>
-        <div className={`col-span-full flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 rounded-xl p-3 @min-[27rem]:col-auto @min-[27rem]:block ${overrunCents > 0 ? "bg-budget-expense-tint" : "bg-budget-positive"}`}>
-          <dt className="text-sm text-budget-muted">{overrunCents > 0 ? "Dépassement" : "Reste à offrir"}</dt>
-          <dd className="wrap-anywhere text-lg font-semibold tabular-nums">{formatGiftMoney(overrunCents || remainderCents)}</dd>
+        <div className={`col-span-full flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 rounded-xl p-3 @min-[27rem]:col-auto @min-[27rem]:block ${hasOverrun ? "bg-budget-alert text-budget-danger" : "bg-budget-positive"}`}>
+          {hasOverrun
+            ? <dt className="text-sm">Dépassement</dt>
+            : <dt className="text-sm text-budget-muted">Reste à offrir</dt>}
+          <dd className="wrap-anywhere text-lg font-semibold tabular-nums">{formatGiftMoney(hasOverrun ? overrunCents : remainderCents)}</dd>
         </div>
       </dl>
       <div className="mt-5 grid gap-5 md:grid-cols-2 md:gap-8">
@@ -160,18 +163,18 @@ export function ChristmasRecipientCard({ headingId, recipient, people, edition, 
           </button>
         </section>
       )}
-      {(overrunCents > 0 || allocatedOverrun > 0) && (
+      {(hasOverrun || allocatedOverrun > 0) && (
         <section className="mt-5 border-t border-budget-line pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h4 className="text-sm font-semibold">{overrunCents > 0 ? "Prise en charge du dépassement" : "Compléments à revoir"}</h4>
+              <h4 className="text-sm font-semibold">{hasOverrun ? "Prise en charge du dépassement" : "Compléments à revoir"}</h4>
               <p className="mt-1 text-sm text-budget-muted">
                 {unallocatedOverrun === 0 ? "Dépassement réparti." : unallocatedOverrun > 0
                   ? `${formatGiftMoney(unallocatedOverrun)} à répartir.`
                   : `${formatGiftMoney(-unallocatedOverrun)} à retirer des compléments.`}
               </p>
             </div>
-            {overrunCents > 0 && canAddOverrun && (
+            {hasOverrun && canAddOverrun && (
               <button type="button" data-resolution-target={allocating ? true : undefined}
                 aria-label={allocating
                   ? `Répartir ${formatGiftMoney(unallocatedOverrun)} pour ${name}` : `Ajouter un complément pour ${name}`} className={secondaryAction}

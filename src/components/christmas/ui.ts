@@ -10,7 +10,7 @@ export const textAction = "inline-flex max-w-full min-h-11 wrap-anywhere disable
 export const dangerAction = "inline-flex max-w-full min-h-11 wrap-anywhere disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center rounded-lg bg-budget-danger px-4 text-sm font-semibold text-budget-on-danger hover:bg-budget-danger-hover";
 export const field = "mt-1 min-h-11 w-full rounded-lg border border-budget-control bg-budget-surface px-3 text-base text-budget-ink sm:text-sm";
 export const fieldLabel = "block text-sm font-medium";
-export const dialogClass = "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] wrap-anywhere max-w-lg min-w-0 overflow-y-auto overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-4 text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7";
+export const dialogClass = "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] wrap-anywhere max-w-lg min-w-0 overflow-y-auto overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-4 text-budget-ink shadow-xl sm:p-7";
 
 export function getPersonNames(people: ChristmasPerson[]): Map<string, string> {
   const counts = new Map<string, number>();

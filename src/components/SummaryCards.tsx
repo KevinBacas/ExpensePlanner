@@ -15,9 +15,10 @@ const METRICS: { type: EntryType; sign: string; accent: string }[] = [
 
 export function SummaryCards({ summary, isMonthly }: SummaryCardsProps) {
   const hasDeficit = summary.remaining < 0;
+  const panelColors = hasDeficit ? "bg-budget-alert" : "bg-budget-positive [--budget-line:var(--budget-positive-line)]";
 
   return (
-    <section aria-labelledby="summary-heading" className={`overflow-hidden rounded-3xl border border-budget-line ${hasDeficit ? "bg-budget-alert" : "bg-budget-positive"}`}>
+    <section aria-labelledby="summary-heading" className={`overflow-hidden rounded-3xl border border-budget-line ${panelColors}`}>
       <div className="grid gap-5 p-5 sm:gap-8 sm:p-8 lg:grid-cols-[1.15fr_1fr] lg:items-center">
         <div className="min-w-0">
           <h2 id="summary-heading" className="text-sm font-medium text-budget-muted">

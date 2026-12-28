@@ -119,7 +119,7 @@ export function EntryDialog({ entry, initialType, snapshot, onAdd, onUpdate, onR
   return <dialog ref={dialog} aria-labelledby="entry-dialog-title"
     onCancel={(event) => { event.preventDefault(); requestClose(); }}
     onClose={() => { if (!dialog.current?.open) onClose(fallbackFocus.current); }}
-    className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] min-w-0 max-w-lg wrap-anywhere overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-[min(5vw,1.25rem)] text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7">
+    className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] min-w-0 max-w-lg wrap-anywhere overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-[min(5vw,1.25rem)] text-budget-ink shadow-xl sm:p-7">
     <div className="mb-5 flex items-start justify-between gap-2">
       <h2 ref={heading} id="entry-dialog-title" tabIndex={-1} className="text-xl font-semibold tracking-tight focus:outline-none">
         {screen.kind === "delete" ? "Supprimer l’entrée ?" : screen.kind === "discard" ? "Abandonner la modification ?" :

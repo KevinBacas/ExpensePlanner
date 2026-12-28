@@ -195,7 +195,7 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
             ? opener.current : restoreButton.current;
           (restore && !restore.disabled ? restore : filesTitle.current)?.focus();
         }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-5 wrap-anywhere text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7">
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-5 wrap-anywhere text-budget-ink shadow-xl sm:p-7">
         <h2 id={titleId} className="text-xl font-semibold tracking-tight">{pending?.kind === "reset" ? "Réinitialiser le budget ?" : "Restaurer le budget"}</h2>
         <div id={descriptionId} className="mt-3 space-y-3 text-sm wrap-anywhere text-budget-muted">
           {pending && <>

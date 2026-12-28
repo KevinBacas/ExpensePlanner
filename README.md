@@ -3,7 +3,8 @@
 Expense Planner est une application de budget personnel en français. Tu saisis tes
 revenus, dépenses et mises de côté avec leur fréquence. L'application calcule ton
 **mois type** et ta **projection sur 12 mois**, catégorie par catégorie. Ton budget
-est stocké dans ton navigateur.
+est stocké dans ton navigateur. Budget et Noël restent en mode clair, même si
+ton appareil est réglé en mode sombre.
 
 [Ouvrir Expense Planner](https://depenses.notrecoin.app) ·
 [Notes de la première version stable (v1.0.0)](https://github.com/KevinBacas/ExpensePlanner/releases/tag/v1.0.0)
@@ -143,7 +144,7 @@ Les tests navigateur démarrent le build local sur le port 3217 et utilisent des
 
 ## Repères pour contribuer
 
-- [Produit](PRODUCT.md) et [design Pin et ivoire](DESIGN.md)
+- [Produit](PRODUCT.md) et [design Prune et pêche](DESIGN.md)
 - [Glossaire](GLOSSARY.md) et [décisions d’architecture](docs/adr/)
 - [Conventions de développement](CODING_STANDARDS.md) et [consignes des agents](AGENTS.md)
 - [Inventaire, mise à jour et réutilisation privée des skills](docs/agents/skills.md)

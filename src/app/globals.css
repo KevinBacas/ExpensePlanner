@@ -2,53 +2,29 @@
 @source not "../../.agents";
 
 :root {
-  color-scheme: light;
-  --budget-canvas: #f3f4ec;
-  --budget-surface: #fffef8;
-  --budget-subtle: #e9eee5;
-  --budget-ink: #202b25;
-  --budget-muted: #54635a;
-  --budget-line: #d5ded1;
-  --budget-control: #78877b;
-  --budget-accent: #254e40;
-  --budget-accent-hover: #1d4034;
+  color-scheme: only light;
+  --budget-canvas: #fbf6ef;
+  --budget-surface: #fffdf9;
+  --budget-subtle: #f3e7e4;
+  --budget-ink: #30222b;
+  --budget-muted: #6b5157;
+  --budget-line: #e6d5cd;
+  --budget-control: #886f77;
+  --budget-accent: #70234e;
+  --budget-accent-hover: #501339;
   --budget-on-accent: #ffffff;
-  --budget-income: #38673c;
-  --budget-expense: #94513a;
-  --budget-saving: #325e68;
-  --budget-positive: #e3eedf;
-  --budget-expense-tint: #f4e8dd;
-  --budget-saving-tint: #e1ecee;
-  --budget-alert: #f5e5dc;
-  --budget-danger: #8a3b31;
-  --budget-danger-hover: #702b25;
+  --budget-income: #09634e;
+  --budget-expense: #934019;
+  --budget-saving: #414e95;
+  --budget-income-tint: #daeee4;
+  --budget-expense-tint: #ffead9;
+  --budget-saving-tint: #e5e6f9;
+  --budget-positive: #ffe1ca;
+  --budget-positive-line: #e9bda7;
+  --budget-alert: #ffdee3;
+  --budget-danger: #a11732;
+  --budget-danger-hover: #800922;
   --budget-on-danger: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --budget-canvas: #151d18;
-    --budget-surface: #202b23;
-    --budget-subtle: #2a382e;
-    --budget-ink: #f0f3ea;
-    --budget-muted: #bbc7bc;
-    --budget-line: #3b4d40;
-    --budget-control: #7a8f80;
-    --budget-accent: #a9cdb7;
-    --budget-accent-hover: #bdddc8;
-    --budget-on-accent: #17271e;
-    --budget-income: #afd392;
-    --budget-expense: #f0ab91;
-    --budget-saving: #9ac9d0;
-    --budget-positive: #2b3f31;
-    --budget-expense-tint: #3e3028;
-    --budget-saving-tint: #24383a;
-    --budget-alert: #442b23;
-    --budget-danger: #f4a799;
-    --budget-danger-hover: #ffbcaf;
-    --budget-on-danger: #2c1714;
-  }
 }
 
 @theme inline {
@@ -66,9 +42,10 @@
   --color-budget-income: var(--budget-income);
   --color-budget-expense: var(--budget-expense);
   --color-budget-saving: var(--budget-saving);
-  --color-budget-positive: var(--budget-positive);
+  --color-budget-income-tint: var(--budget-income-tint);
   --color-budget-expense-tint: var(--budget-expense-tint);
   --color-budget-saving-tint: var(--budget-saving-tint);
+  --color-budget-positive: var(--budget-positive);
   --color-budget-alert: var(--budget-alert);
   --color-budget-danger: var(--budget-danger);
   --color-budget-danger-hover: var(--budget-danger-hover);
@@ -76,6 +53,20 @@
 }
 
 @layer base {
+  body {
+    background-color: var(--budget-canvas);
+    color: var(--budget-ink);
+  }
+
+  ::selection {
+    background-color: var(--budget-accent);
+    color: var(--budget-on-accent);
+  }
+
+  input {
+    caret-color: var(--budget-accent);
+  }
+
   :focus-visible {
     outline: 2px solid var(--budget-accent);
     outline-offset: 3px;
@@ -87,6 +78,10 @@
 
   button:enabled {
     cursor: pointer;
+  }
+
+  dialog::backdrop {
+    background-color: color-mix(in srgb, var(--budget-ink) 60%, transparent);
   }
 
   body:has(dialog[open]) {
