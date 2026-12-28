@@ -229,6 +229,76 @@ test("pour un seul proche, le bilan cible l’ajout de personne ou le retrait de
   await expect(card.getByRole("button", { name: /Retirer le complément historique/ })).toBeFocused();
 });
 
+test("une nouvelle participation à zéro reste à corriger sans perdre le participant", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /Ajouter une participation pour Léa/ }).click();
+  const dialog = page.getByRole("dialog");
+  const person = dialog.getByRole("radio", { name: "Zoé" });
+  const amount = dialog.getByLabel(/Montant en euros/);
+  await person.check();
+  await amount.fill("0");
+  await amount.press("Enter");
+  await expect(amount).toHaveAttribute("aria-invalid", "true");
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveAccessibleDescription(/supérieur à 0/);
+  await expect(person).toBeChecked();
+  await amount.fill("5");
+  await amount.press("Enter");
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Modifier la participation de Zoé pour Léa, 5,00/ })).toBeVisible();
+});
+
+test("une participation ramenée à zéro exige une confirmation de retrait", async ({ page }) => {
+  await open(page);
+  const edit = page.getByRole("button", { name: /Modifier la participation de Noé/ });
+  const saved = await page.evaluate(key => localStorage.getItem(key), key);
+  await edit.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const amount = dialog.getByLabel(/Montant en euros/);
+  await amount.fill("0");
+  await amount.press("Enter");
+  const keep = dialog.getByRole("button", { name: "Garder la ligne" });
+  await expect(keep).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(keep).toBeHidden();
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(saved);
+  await amount.fill("0");
+  await amount.press("Enter");
+  await expect(keep).toBeFocused();
+  await dialog.getByRole("button", { name: "Retirer la participation" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Léa", exact: true })).toBeFocused();
+  await page.reload();
+  await expect(page.getByRole("article", { name: "Léa" })).toBeVisible();
+  await expect(edit).toHaveCount(0);
+});
+
+test("la navigation entre les fiches cible les titres à l’ajout, au retour et au retrait", async ({ page }) => {
+  await open(page);
+  const navigation = page.getByRole("navigation", { name: "Accès aux fiches" });
+  const recipients = page.getByRole("heading", { name: "Destinataires", exact: true });
+  await expect(navigation).toHaveCount(0);
+  await page.getByRole("button", { name: "Ajouter un destinataire" }).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "Zoé" }).check();
+  await dialog.getByRole("button", { name: "Ajouter le destinataire" }).press("Enter");
+  const zoe = page.getByRole("heading", { name: "Zoé", exact: true });
+  await expect(zoe).toBeFocused();
+  await expect(zoe).toBeInViewport();
+  await page.getByRole("article", { name: "Zoé" }).getByRole("link", { name: "Retour aux destinataires" }).press("Enter");
+  await expect(recipients).toBeFocused();
+  await navigation.getByRole("link", { name: /Léa/ }).press("Enter");
+  const lea = page.getByRole("heading", { name: "Léa", exact: true });
+  await expect(lea).toBeFocused();
+  await expect(lea).toBeInViewport();
+  await page.getByRole("button", { name: "Retirer le destinataire Léa" }).press("Enter");
+  await dialog.getByRole("button", { name: "Retirer la fiche" }).press("Enter");
+  await expect(recipients).toBeFocused();
+  await expect(lea).toHaveCount(0);
+  await expect(navigation).toHaveCount(0);
+});
+
 test("Entrée enregistre une participation et le retrait reste explicite", async ({ page }) => {
   await open(page);
   const edit = page.getByRole("button", { name: /Modifier la participation de Noé/ });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { formatGiftMoney, parseEuroCents } from "@/lib/christmas/money";
 import type { Participation } from "@/lib/christmas/types";
 import { field, fieldLabel } from "./ui";
@@ -8,7 +8,7 @@ import { field, fieldLabel } from "./ui";
 interface ChristmasPurchasePaymentsProps {
   options: { value: string; label: string }[];
   payments: Participation[];
-  errorBuyer: { id: string } | null;
+  errorBuyer: string | null;
 }
 
 interface PaymentDraft {
@@ -18,10 +18,6 @@ interface PaymentDraft {
 
 export function ChristmasPurchasePayments({ options, payments, errorBuyer }: ChristmasPurchasePaymentsProps) {
   const id = useId();
-  const inputs = useRef(new Map<string, HTMLInputElement>());
-  useEffect(() => {
-    if (errorBuyer) inputs.current.get(errorBuyer.id)?.focus();
-  }, [errorBuyer]);
   const [drafts, setDrafts] = useState(() => new Map<string, PaymentDraft>(
     payments.map(({ personId, cents }) => [personId, { checked: true, amount: String(cents / 100).replace(".", ",") }]),
   ));
@@ -44,6 +40,7 @@ export function ChristmasPurchasePayments({ options, payments, errorBuyer }: Chr
       <div className="mt-1 divide-y divide-budget-line overflow-hidden rounded-lg border border-budget-control">
         {options.map(({ value, label }) => {
           const draft = drafts.get(value);
+          const invalid = errorBuyer === value && draft?.checked && !parseEuroCents(draft.amount);
           return (
             <div key={value} className={draft?.checked ? "bg-budget-positive" : undefined}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-budget-subtle has-checked:font-medium">
@@ -61,17 +58,16 @@ export function ChristmasPurchasePayments({ options, payments, errorBuyer }: Chr
                 <label className="ms-10 me-3 mb-3 block max-w-48 text-sm font-medium">
                   Montant payé (€)
                   <input
-                    ref={(element) => { if (element) inputs.current.set(value, element); else inputs.current.delete(value); }}
                     className={field}
-                    aria-invalid={errorBuyer?.id === value && !parseEuroCents(draft.amount) ? true : undefined}
-                    aria-describedby={errorBuyer?.id === value && !parseEuroCents(draft.amount) ? `${id}-payment-error` : undefined}
+                    aria-invalid={invalid || undefined}
+                    aria-describedby={invalid ? `${id}-payment-error` : undefined}
                     name={`payment:${value}`}
                     aria-label={`Montant payé par ${label} en euros`}
                     inputMode="decimal"
                     value={draft.amount}
                     onChange={(event) => update(value, { amount: event.currentTarget.value })}
                   />
-                  {errorBuyer?.id === value && !parseEuroCents(draft.amount) && (
+                  {invalid && (
                     <span id={`${id}-payment-error`} role="alert" className="mt-1 block wrap-anywhere text-budget-danger">
                       Saisis un montant supérieur à 0 € avec deux décimales au maximum.
                     </span>

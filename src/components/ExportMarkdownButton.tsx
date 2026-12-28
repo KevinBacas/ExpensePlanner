@@ -6,6 +6,7 @@ import { BudgetIcon } from "./BudgetIcon";
 import type { Entry, Summary } from "@/lib/types";
 
 interface ExportMarkdownButtonProps {
+  className: string;
   entries: Entry[];
   view: MarkdownView;
   monthlySummary: Summary;
@@ -13,6 +14,7 @@ interface ExportMarkdownButtonProps {
 }
 
 export function ExportMarkdownButton({
+  className,
   entries,
   view,
   monthlySummary,
@@ -37,10 +39,10 @@ export function ExportMarkdownButton({
       type="button"
       onClick={handleExport}
       aria-label="Exporter un résumé (.md) en Markdown"
-      className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-budget-muted hover:bg-budget-subtle hover:text-budget-ink sm:px-3"
+      className={className}
     >
-      <BudgetIcon name="download" className="size-4" />
-      Exporter un résumé (.md)
+      <BudgetIcon name="list" className="size-4 shrink-0" />
+      <span>Exporter un résumé (.md)</span>
     </button>
   );
 }

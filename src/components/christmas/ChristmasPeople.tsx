@@ -47,7 +47,7 @@ export function ChristmasPeople({ edition, addingPerson, onAddingPersonChange, o
   return (
     <section aria-labelledby="christmas-people" className="rounded-2xl border border-budget-line bg-budget-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="christmas-people" className="text-lg font-semibold">Personnes</h2>
+        <h2 id="christmas-people" tabIndex={-1} className="scroll-mt-8 text-lg font-semibold">Personnes</h2>
         <button type="button" className={secondaryAction} onClick={() => onAddingPersonChange(true)}>Ajouter une personne</button>
       </div>
       {edition.people.length === 0 ? (

@@ -5,6 +5,7 @@ import { parseBudgetBackup, serializeBudgetBackup } from "@/lib/budget-backup";
 import { downloadTextFile } from "@/lib/download";
 import { budgetStore, type BudgetStoreSnapshot, type BudgetWriteResult } from "@/lib/store";
 import type { Entry } from "@/lib/types";
+import { BudgetIcon } from "./BudgetIcon";
 
 export interface BudgetBackupActionsProps {
   children?: ReactNode;
@@ -14,10 +15,14 @@ export interface BudgetBackupActionsProps {
   onRefresh: () => void;
 }
 
-const actionClass = "min-h-11 rounded-lg px-3 text-sm font-medium text-budget-muted hover:bg-budget-subtle hover:text-budget-ink disabled:opacity-50";
+export const budgetFileAction = "inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium wrap-anywhere text-budget-muted hover:bg-budget-subtle hover:text-budget-ink disabled:opacity-50";
 const errorClass = "text-sm text-budget-danger";
 
-type Replacement = { kind: "restore"; entries: Entry[] } | { kind: "reset" };
+type Replacement = { kind: "restore"; entries: Entry[]; filename: string } | { kind: "reset" };
+
+function entryCount(count: number) {
+  return count === 1 ? "1 entrée" : `${count} entrées`;
+}
 
 export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, children }: BudgetBackupActionsProps) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -37,7 +42,6 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
   const [fileError, setFileError] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [changed, setChanged] = useState(false);
 
   useEffect(() => {
     const input = fileInput.current;
@@ -60,12 +64,15 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
     opener.current = source;
     setPending(next);
     setVersion(budgetStore.getSnapshot().version);
-    setChanged(false);
     setError("");
     setMessage("");
+  }
+
+  useEffect(() => {
+    if (!pending) return;
     dialog.current?.showModal();
     cancel.current?.focus();
-  }
+  }, [pending]);
 
   async function readBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -76,9 +83,9 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
     setFileError("");
     try {
       const entries = parseBudgetBackup(await file.text());
-      showConfirmation({ kind: "restore", entries }, restoreButton.current);
+      showConfirmation({ kind: "restore", entries, filename: file.name }, restoreButton.current);
     } catch {
-      setFileError("Ce fichier n’est pas une sauvegarde JSON valide du budget Expense Planner.");
+      setFileError("Fichier incompatible. Choisis une sauvegarde du budget au format JSON.");
       requestAnimationFrame(() => restoreButton.current?.focus());
     } finally {
       setReading(false);
@@ -99,7 +106,6 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
         dialog.current?.close();
       } else if (result.status === "changed") {
         setVersion(result.snapshot.version);
-        setChanged(true);
         setError("Le budget enregistré a changé. Vérifie les données actuelles avant de confirmer à nouveau.");
       } else {
         setError(result.status === "invalid" && result.reason === "input"
@@ -124,29 +130,33 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
         <div role="alert" className="mb-3 rounded-xl border border-budget-line p-4 text-sm">
           <p className="font-semibold">Le stockage du budget est inaccessible.</p>
           <p className="mt-1 text-budget-muted">{snapshot.hasKnownBudget ? "La dernière version connue reste consultable et exportable." : "Réessaie la lecture du stockage."}</p>
-          <button type="button" className={actionClass} onClick={onRefresh}>Réessayer la lecture</button>
+          <button type="button" className={budgetFileAction} onClick={onRefresh}>Réessayer la lecture</button>
         </div>
       )}
       {!snapshot.canWrite && snapshot.status !== "unavailable" && snapshot.status !== "loading" && (
         <p className="mb-3 text-sm text-budget-muted">L’écriture sécurisée est indisponible dans ce navigateur. Les modifications et remplacements sont désactivés.</p>
       )}
-      <div role="group" aria-label="Fichiers du budget" className="rounded-xl border border-budget-line bg-budget-surface p-3 sm:p-4">
-        <p ref={filesTitle} tabIndex={-1} className="text-sm font-semibold">Fichiers du budget</p>
-        <p className="mt-1 text-sm text-budget-muted">{snapshot.status === "ready" && (empty ? "Tes entrées resteront dans ce navigateur. " : "Enregistré dans ce navigateur. ")}
+      <div role="group" aria-label="Fichiers du budget" className="rounded-2xl border border-budget-line bg-budget-surface p-4 wrap-anywhere sm:p-5">
+        <p ref={filesTitle} tabIndex={-1} className="font-semibold">{empty ? "Tu as déjà un budget ?" : "Fichiers du budget"}</p>
+        <p className="mt-1 text-sm text-budget-muted">{snapshot.status === "ready" && "Tes entrées restent dans ce navigateur. "}
           Seule la sauvegarde JSON permet de restaurer le budget.</p>
-        <div className="mt-2 flex flex-wrap gap-x-1">
-        {snapshot.raw !== undefined && <button type="button" className={actionClass} onClick={downloadRaw}>Télécharger les données brutes du budget</button>}
-        <button type="button" className={actionClass} disabled={reading || !snapshot.canWrite || snapshot.version === undefined}
-          onClick={() => fileInput.current?.click()} ref={restoreButton}>
-          {empty ? "Restaurer une sauvegarde (.json)" : "Restaurer le budget (.json)"}
-        </button>
-        {snapshot.hasKnownBudget && <button type="button" className={actionClass} onClick={downloadBudget}>Sauvegarder le budget (.json)</button>}
-        {snapshot.status === "invalid" && (
-          <button type="button" className={actionClass} disabled={!snapshot.canWrite || snapshot.version === undefined}
-            onClick={(event) => showConfirmation({ kind: "reset" }, event.currentTarget)}>Réinitialiser le budget</button>
-        )}
-        <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={readBackup} />
-        {children}
+        <div className="mt-3 flex flex-wrap gap-1">
+          {snapshot.raw !== undefined && <button type="button" className={budgetFileAction} onClick={downloadRaw}>Télécharger les données brutes du budget</button>}
+          <button type="button" className={`${budgetFileAction} ${empty ? "border border-budget-line" : ""}`} disabled={reading || !snapshot.canWrite || snapshot.version === undefined}
+            onClick={() => fileInput.current?.click()} ref={restoreButton}>
+            <BudgetIcon name="upload" className="size-4 shrink-0" />
+            <span>{reading ? "Lecture en cours…" : empty ? "Restaurer une sauvegarde (.json)" : "Restaurer le budget (.json)"}</span>
+          </button>
+          {snapshot.hasKnownBudget && <button type="button" className={budgetFileAction} onClick={downloadBudget}>
+            <BudgetIcon name="download" className="size-4 shrink-0" />
+            <span>Sauvegarder le budget (.json)</span>
+          </button>}
+          {snapshot.status === "invalid" && (
+            <button type="button" className={budgetFileAction} disabled={!snapshot.canWrite || snapshot.version === undefined}
+              onClick={(event) => showConfirmation({ kind: "reset" }, event.currentTarget)}>Réinitialiser le budget</button>
+          )}
+          <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={readBackup} />
+          {children}
         </div>
       </div>
       {fileError && <p role="alert" className={`mt-2 ${errorClass}`}>{fileError}</p>}
@@ -160,21 +170,35 @@ export function BudgetBackupActions({ snapshot, onRestore, onReset, onRefresh, c
             ? opener.current : restoreButton.current;
           (restore && !restore.disabled ? restore : filesTitle.current)?.focus();
         }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-5 text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7">
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overscroll-contain rounded-2xl border border-budget-line bg-budget-surface p-5 wrap-anywhere text-budget-ink shadow-xl backdrop:bg-[#11261e]/60 sm:p-7">
         <h2 id={titleId} className="text-xl font-semibold tracking-tight">{pending?.kind === "reset" ? "Réinitialiser le budget ?" : "Restaurer le budget"}</h2>
-        <div id={descriptionId} className="mt-3 space-y-2 text-sm text-budget-muted">
-          {pending?.kind === "restore" && <p>Cette sauvegarde contient {pending.entries.length} {pending.entries.length === 1 ? "entrée" : "entrées"}.</p>}
-          <p>{pending?.kind === "reset" ? "Toutes les entrées enregistrées seront supprimées." : "La restauration remplacera le budget enregistré."}</p>
-          {changed && <p>Le budget actuel contient {snapshot.status === "invalid" ? "des données illisibles" : `${snapshot.entries.length} entrée(s)`}.</p>}
+        <div id={descriptionId} className="mt-3 space-y-3 text-sm wrap-anywhere text-budget-muted">
+          {pending && <>
+            {pending.kind === "restore" && <p className="font-medium text-budget-ink"><bdi>{pending.filename}</bdi></p>}
+            <dl className="divide-y divide-budget-line rounded-xl bg-budget-subtle px-3 tabular-nums">
+              <div className="flex flex-wrap justify-between gap-x-2 py-2">
+                <dt>Budget actuel</dt>
+                <dd>{snapshot.status === "ready" ? entryCount(snapshot.entries.length) : "Lecture impossible"}</dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-x-2 py-2 font-semibold text-budget-ink">
+                <dt>{pending.kind === "restore" ? "Après restauration" : "Après réinitialisation"}</dt>
+                <dd>{entryCount(pending.kind === "restore" ? pending.entries.length : 0)}</dd>
+              </div>
+            </dl>
+            {pending.kind === "reset" ? <p>Toutes les entrées enregistrées seront supprimées.</p>
+              : pending.entries.length === 0 && !empty
+              ? <p className="font-semibold text-budget-danger">Cette sauvegarde est vide. La restauration supprimera toutes les entrées enregistrées.</p>
+              : !empty && <p>Cette sauvegarde remplacera ton budget actuel.</p>}
+          </>}
         </div>
-        {snapshot.hasKnownBudget && snapshot.status !== "invalid" && <button type="button" onClick={downloadBudget} className={`mt-2 ${actionClass}`}>Télécharger le budget actuel</button>}
-        {snapshot.raw !== undefined && <button type="button" onClick={downloadRaw} className={`mt-2 ${actionClass}`}>Télécharger les données brutes du budget</button>}
+        {snapshot.hasKnownBudget && snapshot.status !== "invalid" && <button type="button" onClick={downloadBudget} className={`mt-2 ${budgetFileAction}`}>Télécharger le budget actuel</button>}
+        {snapshot.raw !== undefined && <button type="button" onClick={downloadRaw} className={`mt-2 ${budgetFileAction}`}>Télécharger les données brutes du budget</button>}
         {error && <p role="alert" className={`mt-3 ${errorClass}`}>{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button ref={cancel} type="button" disabled={busy} onClick={() => dialog.current?.close()} className={actionClass}>Annuler</button>
+          <button ref={cancel} type="button" disabled={busy} onClick={() => dialog.current?.close()} className={budgetFileAction}>Annuler</button>
           <button type="button" onClick={confirmReplacement} disabled={busy || !snapshot.canWrite || version === undefined}
             className="min-h-11 rounded-lg bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover disabled:opacity-50">
-            {busy ? "Enregistrement…" : pending?.kind === "reset" ? "Confirmer la réinitialisation" : "Remplacer et restaurer"}
+            {busy ? "Enregistrement…" : pending?.kind === "reset" ? "Confirmer la réinitialisation" : empty ? "Confirmer la restauration" : "Remplacer et restaurer"}
           </button>
         </div>
       </dialog>

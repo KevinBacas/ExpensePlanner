@@ -20,6 +20,8 @@ est stocké dans ton navigateur.
   - **Annuel** — une fois par an
   - **Ponctuel** — une seule fois dans l'année
 - **Catégories** prédéfinies ou personnalisées, proposées à nouveau pour le même type d’entrée.
+  Dans le formulaire, tu peux changer de type et revenir à la catégorie en cours de saisie.
+  Si un filtre est vide, ajoute directement une entrée de ce type.
 - **Vue « Mois type »** avec le **reste disponible**, les moyennes mensuelles et une liste
   filtrable par type. Les entrées annuelles et ponctuelles sont lissées sur 12 mois.
 - **Vue « Année »** avec le **reste annuel** et le détail des totaux par catégorie.
@@ -28,7 +30,9 @@ est stocké dans ton navigateur.
   annuels par catégorie. Ce résumé en .md est destiné à la lecture.
 - **Sauvegarde JSON** pour télécharger le budget complet et le restaurer dans
   un autre navigateur. Si un budget existe déjà, l'app propose de le télécharger
-  avant de demander confirmation pour le remplacer.
+  avant de demander confirmation pour le remplacer. Vérifie le nom du fichier et le
+  nombre d’entrées avant et après restauration. Une alerte signale les sauvegardes vides
+  qui effaceraient tes entrées.
 - **Persistance locale** : tout est stocké dans le `localStorage` de ton
   navigateur. Les modifications de budget indépendantes entre onglets sont fusionnées.
   Si une même entrée est modifiée, Expense Planner te laisse choisir la version.
@@ -49,6 +53,12 @@ Les participations et compléments financent les cadeaux d’autres destinataire
 Le retrait d’une personne est confirmé avec un récapitulatif des données concernées.
 Les éditions sont conservées dans le navigateur. Les boutons **Sauvegarder Noël** et
 **Restaurer Noël** permettent de récupérer l’ensemble des éditions avec un fichier JSON.
+
+À partir de deux destinataires, sélectionne un prénom pour aller à sa fiche.
+La mention « À compléter » repère les fiches qui empêchent de terminer le bilan.
+Pour retirer une participation ou un complément, utilise le bouton de retrait ou
+saisis zéro sur la ligne existante, puis confirme. Pour créer une ligne, saisis
+un montant positif.
 
 Le bilan se met à jour quand un autre onglet modifie Noël. Si un formulaire est ouvert,
 ta saisie reste disponible. En cas de conflit, recopie les valeurs que tu souhaites

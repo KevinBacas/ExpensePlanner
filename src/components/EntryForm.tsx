@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   DEFAULT_CATEGORIES,
   FREQUENCY_LABELS,
@@ -21,6 +21,8 @@ interface EntryFormProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
+type CategoryDraft = { category: string | null; customCategory: string };
+
 const TYPE_ORDER: EntryType[] = ["income", "expense", "saving"];
 const FREQUENCY_ORDER: Frequency[] = ["monthly", "annual", "one-time"];
 const CUSTOM_CATEGORY = "__custom__";
@@ -30,8 +32,12 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
   const entryType = entry?.type ?? initialType;
   const entryCategory = entry?.category ?? DEFAULT_CATEGORIES[entryType][0];
   const [type, setType] = useState(entryType);
-  const [category, setCategory] = useState<string | null>(entryCategory);
-  const [customCategory, setCustomCategory] = useState("");
+  const [categoryDrafts, setCategoryDrafts] = useState<Partial<Record<EntryType, CategoryDraft>>>({
+    [entryType]: { category: entryCategory, customCategory: "" },
+  });
+  const { category, customCategory } = categoryDrafts[type] ?? {
+    category: DEFAULT_CATEGORIES[type][0], customCategory: "",
+  };
   const originalAmount = entry ? String(entry.amount).replace(".", ",") : "";
   const [amount, setAmount] = useState(originalAmount);
   const [label, setLabel] = useState(entry?.label ?? "");
@@ -62,15 +68,19 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
   const validAmount = Number.isFinite(retainedAmount) && retainedAmount > 0;
   const dirty = type !== entryType ||
     category !== entryCategory ||
+    Object.values(categoryDrafts).some(draft => draft.customCategory.trim() !== "") ||
     amount !== originalAmount ||
     frequency !== (entry?.frequency ?? "monthly") || label !== (entry?.label ?? "");
-  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
+  useLayoutEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
 
   function handleTypeChange(next: EntryType) {
     if (next === type) return;
     setType(next);
-    setCategory(DEFAULT_CATEGORIES[next][0]);
-    setCustomCategory("");
+    if (error === "category") setError(null);
+  }
+
+  function changeCategory(draft: CategoryDraft) {
+    setCategoryDrafts((previous) => ({ ...previous, [type]: draft }));
     if (error === "category") setError(null);
   }
 
@@ -178,8 +188,8 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
             name="category"
             value={category ?? customOption}
             onChange={(event) => {
-              setCategory(event.target.value === customOption ? null : event.target.value);
-              if (error === "category") setError(null);
+              const value = event.target.value;
+              changeCategory({ category: value === customOption ? null : value, customCategory });
             }}
             className={fieldClass}
           >
@@ -197,10 +207,7 @@ export function EntryForm({ entry, entries, initialType, onCancel, onSubmit, onR
               name="custom-category"
               type="text"
               value={customCategory}
-              onChange={(event) => {
-                setCustomCategory(event.target.value);
-                if (error === "category") setError(null);
-              }}
+              onChange={(event) => changeCategory({ category: null, customCategory: event.target.value })}
               placeholder="Exemple : Cadeaux…"
               aria-invalid={error === "category"}
               aria-describedby={error === "category" ? errorId : undefined}

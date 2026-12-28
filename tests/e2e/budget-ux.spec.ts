@@ -75,6 +75,80 @@ test("l’aperçu conserve l’arrondi, l’ajout est visible et la catégorie p
   await expect(category.getByRole("option", { name: "Animaux" })).toHaveCount(0);
 });
 
+test("changer de type conserve chaque catégorie en cours de saisie", async ({ page }) => {
+  await open(page, [rent]);
+  await page.getByRole("button", { name: "Ajouter une entrée" }).tap();
+  const dialog = page.getByRole("dialog");
+  const category = dialog.getByRole("combobox", { name: "Catégorie" });
+  const custom = dialog.getByLabel("Nouvelle catégorie");
+  await category.selectOption({ label: "Créer une catégorie…" });
+  await custom.fill("Animaux");
+  await dialog.getByText("Revenu", { exact: true }).tap();
+  await category.selectOption({ label: "Créer une catégorie…" });
+  await custom.fill("Redevances");
+  await dialog.getByText("Dépense", { exact: true }).tap();
+  await expect(custom).toHaveValue("Animaux");
+  await dialog.getByText("Revenu", { exact: true }).tap();
+  await expect(custom).toHaveValue("Redevances");
+});
+
+test("un brouillon de catégorie dans un autre type est protégé à la fermeture", async ({ page }) => {
+  await open(page, [rent]);
+  await page.getByRole("button", { name: "Ajouter une entrée" }).tap();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Revenu", { exact: true }).tap();
+  await dialog.getByLabel("Catégorie", { exact: true }).selectOption({ label: "Créer une catégorie…" });
+  await dialog.getByLabel("Nouvelle catégorie").fill("Redevances");
+  await dialog.getByText("Dépense", { exact: true }).tap();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Continuer la modification" }).click();
+  await dialog.getByText("Revenu", { exact: true }).tap();
+  await expect(dialog.getByLabel("Nouvelle catégorie")).toHaveValue("Redevances");
+});
+
+test("changer de type puis revenir à la dépense conserve sa catégorie enregistrée", async ({ page }) => {
+  await open(page, [insurance]);
+  await page.getByRole("button", { name: /Modifier Maison/ }).tap();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Épargne", { exact: true }).tap();
+  await dialog.getByText("Dépense", { exact: true }).tap();
+  await expect(dialog.getByRole("radio", { name: "Dépense" })).toBeChecked();
+  await expect(dialog.getByRole("combobox", { name: "Catégorie" })).toHaveValue("Assurances");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("annuler un ajout depuis Année conserve la projection et rend le focus au bouton", async ({ page }) => {
+  await open(page, [insurance]);
+  const year = page.getByRole("button", { name: "Année", exact: true });
+  const add = page.getByRole("button", { name: "Ajouter une entrée" });
+  await year.press("Enter");
+  await add.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await expect(year).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Assurances/ })).toBeVisible();
+});
+
+test("un filtre vide permet d’ajouter directement une entrée du type choisi", async ({ page }) => {
+  await open(page, [rent]);
+  for (const [filter, action, type] of [
+    ["Revenus", "Ajouter un revenu", "Revenu"],
+    ["Épargne", "Ajouter une épargne", "Épargne"],
+  ]) {
+    const option = page.getByRole("button", { name: filter, exact: true });
+    await option.tap();
+    const add = page.getByRole("button", { name: action });
+    await expect(add).toBeVisible();
+    await add.tap();
+    await expect(page.getByRole("radio", { name: type })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
 test("une catégorie annuelle ouvre ses entrées et le retour retrouve la projection et le filtre", async ({ page }) => {
   await open(page, [rent, insurance]);
   const filter = page.getByRole("button", { name: "Revenus", exact: true });
