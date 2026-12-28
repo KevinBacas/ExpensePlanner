@@ -2,29 +2,22 @@
 
 import { buildBudgetMarkdown, type MarkdownView } from "@/lib/markdown";
 import { downloadTextFile } from "@/lib/download";
-import { BudgetIcon } from "./BudgetIcon";
-import type { Entry, Summary } from "@/lib/types";
+import { BudgetIcon } from "@/components/BudgetIcon";
+import type { BudgetProjection } from "@/lib/summary";
 
 interface ExportMarkdownButtonProps {
-  entries: Entry[];
+  className: string;
+  projection: BudgetProjection;
   view: MarkdownView;
-  monthlySummary: Summary;
-  annualSummary: Summary;
 }
 
 export function ExportMarkdownButton({
-  entries,
+  className,
+  projection,
   view,
-  monthlySummary,
-  annualSummary,
 }: ExportMarkdownButtonProps) {
   function handleExport() {
-    const markdown = buildBudgetMarkdown({
-      entries,
-      view,
-      monthlySummary,
-      annualSummary,
-    });
+    const markdown = buildBudgetMarkdown(projection, view);
     downloadTextFile(
       markdown,
       "text/markdown;charset=utf-8",
@@ -37,10 +30,10 @@ export function ExportMarkdownButton({
       type="button"
       onClick={handleExport}
       aria-label="Exporter un résumé (.md) en Markdown"
-      className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-budget-muted hover:bg-budget-subtle hover:text-budget-ink sm:px-3"
+      className={className}
     >
-      <BudgetIcon name="download" className="size-4" />
-      Exporter un résumé (.md)
+      <BudgetIcon name="list" className="size-4 shrink-0" />
+      <span>Exporter un résumé (.md)</span>
     </button>
   );
 }

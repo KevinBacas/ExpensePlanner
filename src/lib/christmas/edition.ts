@@ -19,9 +19,15 @@ export function getEligiblePeople(edition: ChristmasEdition, role: Role, recipie
   });
 }
 
+function normalizeDelivery(recipient: ChristmasRecipient): ChristmasRecipient {
+  if (recipient.delivery && getRecipientTotals(recipient).remainderCents === 0) {
+    return { ...recipient, delivery: null };
+  }
+  return recipient;
+}
+
 export function normalizeEdition(edition: ChristmasEdition): ChristmasEdition {
-  return { ...edition, recipients: edition.recipients.map(r =>
-    r.delivery && getRecipientTotals(r).remainderCents === 0 ? { ...r, delivery: null } : r) };
+  return { ...edition, recipients: edition.recipients.map(normalizeDelivery) };
 }
 
 // Structural validation accepts historical rows. Ordinary writes may only retain or remove them.
@@ -139,9 +145,13 @@ export function planPersonRemoval(edition: ChristmasEdition, personId: string): 
       if (removed.length) purchases.push({ id: p.id, label: p.label, cents: removed.reduce((s,pay) => s+pay.cents,0), removed: payments.length === 0 });
       return payments.length ? [{ ...p, payments }] : [];
     });
-    let updated = { ...r, pledges: r.pledges.filter(p => p.personId !== personId), overrunShares: r.overrunShares.filter(p => p.personId !== personId), purchases: updatedPurchases,
-      delivery: r.delivery?.paidById === personId ? null : r.delivery };
-    if (getRecipientTotals(updated).remainderCents === 0) updated = { ...updated, delivery: null };
+    const updated = normalizeDelivery({
+      ...r,
+      pledges: r.pledges.filter(p => p.personId !== personId),
+      overrunShares: r.overrunShares.filter(p => p.personId !== personId),
+      purchases: updatedPurchases,
+      delivery: r.delivery?.paidById === personId ? null : r.delivery,
+    });
     const deliveryRemoved = r.delivery !== null && updated.delivery === null;
     if (removedPledgeCents || removedOverrunCents || purchases.length || deliveryRemoved) {
       affected.push({ recipientId: r.personId, removedPledgeCents, removedOverrunCents,
@@ -150,7 +160,7 @@ export function planPersonRemoval(edition: ChristmasEdition, personId: string): 
     }
     return updated;
   });
-  const result = normalizeEdition({ ...edition, people: edition.people.filter(p => p.id !== personId), recipients });
+  const result = { ...edition, people: edition.people.filter(p => p.id !== personId), recipients };
   if (!isChristmasEditionList([result])) return { ok: false, reason: "Retrait invalide." };
   return { ok: true, reference: JSON.stringify(edition), personId, edition: result,
     impact: { removedRecipientId: removedRecipient?.personId ?? null, removedRecipient, affected } };

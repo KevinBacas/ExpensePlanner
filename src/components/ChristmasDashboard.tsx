@@ -41,37 +41,44 @@ export function ChristmasDashboard() {
   const people = edition?.people;
   const eligible = edition ? getEligiblePeople(edition, "recipient") : [];
   const names = getPersonNames(people ?? []);
+  const settlement = edition?.recipients.length && !conflicted ? buildChristmasSettlement(edition) : null;
+  const pending = new Set(settlement?.status === "pending" ? settlement.issues.map(issue => issue.recipientId) : []);
+  function headingId(personId: string) {
+    // Imported identifiers can contain spaces or fragment delimiters.
+    const id = personId.replace(/[^a-zA-Z0-9-]/g, char => `_${char.charCodeAt(0)}_`);
+    return `christmas-${edition?.year}-recipient-${id}`;
+  }
 
-  function addEdition(form: FormData): string | null {
+  async function addEdition(form: FormData) {
     const rawYear = String(form.get("year") ?? "").trim();
     if (!/^[1-9]\d{3}$/.test(rawYear)) return "Saisis une année sur quatre chiffres.";
     const year = Number(rawYear);
     if (years.includes(year)) return "Cette édition existe déjà. Tu peux la choisir dans la liste.";
     const created = createChristmasEdition(snapshot.editions, year);
     if (!created.ok) return created.reason;
-    const result = saveEdition(created.edition, snapshot);
+    const result = await saveEdition(created.edition, snapshot);
     if (result !== "saved") return getWriteError(result);
     setResolution(null);
     setSelectedYear(year);
     return null;
   }
 
-  function runCommand(command: ChristmasCommand, expectedEdition = edition) {
+  async function runCommand(command: ChristmasCommand, expectedEdition = edition) {
     if (expectedEdition !== edition) return "changed" as const;
     if (!edition) return "invalid" as const;
     const result = applyChristmasCommand(edition, command);
     return result.ok ? saveEdition(result.edition, snapshot) : "invalid" as const;
   }
 
-  function removePerson(plan: RemovalPlan, expectedEdition = edition) {
+  async function removePerson(plan: RemovalPlan, expectedEdition = edition) {
     if (expectedEdition !== edition) return "changed" as const;
     if (!edition) return "invalid" as const;
     const result = applyPersonRemoval(edition, plan);
     return result.ok ? saveEdition(result.edition, snapshot) : "changed" as const;
   }
 
-  function addRecipient(form: FormData): string | null {
-    const result = runCommand({ type: "add-recipient", personId: String(form.get("recipient") ?? "") });
+  async function addRecipient(form: FormData) {
+    const result = await runCommand({ type: "add-recipient", personId: String(form.get("recipient") ?? "") });
     return result === "saved" ? null : getWriteError(result);
   }
 
@@ -81,7 +88,7 @@ export function ChristmasDashboard() {
         Aller aux cadeaux de Noël
       </a>
       <PlannerHeader active="christmas" />
-      <main id="christmas" className="mx-auto w-full max-w-6xl px-5 pt-7 pb-14 sm:px-8 sm:pt-11">
+      <main id="christmas" className="mx-auto w-full max-w-6xl wrap-anywhere px-5 pt-7 pb-14 sm:px-8 sm:pt-11">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
           <div>
             <h1 className="wrap-anywhere text-4xl font-semibold tracking-[-0.06em] sm:text-[3.5rem] sm:leading-none">Cadeaux de Noël</h1>
@@ -133,12 +140,22 @@ export function ChristmasDashboard() {
             />
             <section aria-labelledby="christmas-recipients">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 id="christmas-recipients" className="text-xl font-semibold tracking-tight">Destinataires</h2>
+                <h2 id="christmas-recipients" tabIndex={-1} className="scroll-mt-4 text-xl font-semibold tracking-tight">Destinataires</h2>
                 <div className="flex flex-wrap gap-2">
                   {edition.recipients.length > 0 && <a className={secondaryAction} href="#christmas-settlement">Voir le bilan</a>}
                   {eligible.length > 0 && <button type="button" className={primaryAction} onClick={() => setDialog("recipient")}>Ajouter un destinataire</button>}
                 </div>
               </div>
+              {edition.recipients.length > 1 && (
+                <nav aria-label="Accès aux fiches" className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
+                  {edition.recipients.map(({ personId }) => (
+                    <a key={personId} href={`#${headingId(personId)}`}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-sm font-medium text-budget-accent underline underline-offset-4 hover:bg-budget-subtle">
+                      {names.get(personId)}{pending.has(personId) && " · À compléter"}
+                    </a>
+                  ))}
+                </nav>
+              )}
               {edition.recipients.length === 0 && (
                 <p className="text-sm text-budget-muted">
                   {people?.length ? "Ajoute un destinataire pour préparer son cadeau." : "Ajoute d’abord les personnes de cette édition."}
@@ -148,6 +165,7 @@ export function ChristmasDashboard() {
                 {edition.recipients.map((recipient) => (
                   <ChristmasRecipientCard
                     key={recipient.personId}
+                    headingId={headingId(recipient.personId)}
                     recipient={recipient}
                     edition={edition}
                     people={edition.people}
@@ -165,7 +183,7 @@ export function ChristmasDashboard() {
               </div>
             </section>
             {conflicted && <p role="alert" className="text-sm text-budget-danger">Les données de Noël ont changé. Le bilan et les sauvegardes seront disponibles après actualisation.</p>}
-            {!conflicted && edition.recipients.length > 0 && <ChristmasSettlement settlement={buildChristmasSettlement(edition)} people={edition.people} onResolve={issue => setResolution({ ...issue, year: edition.year })} />}
+            {settlement && <ChristmasSettlement settlement={settlement} people={edition.people} onResolve={issue => setResolution({ ...issue, year: edition.year })} />}
           </div>
         )}
         {(snapshot.status === "ready" || snapshot.status === "invalid") && (
@@ -182,8 +200,9 @@ export function ChristmasDashboard() {
             </label>
           </ChristmasFormDialog>
         )}
-        {dialog === "recipient" && (
-          <ChristmasFormDialog title="Ajouter un destinataire" submitLabel="Ajouter le destinataire" onClose={() => setDialog(null)} onSubmit={addRecipient}>
+        {dialog === "recipient" && edition && (
+          <ChristmasFormDialog title="Ajouter un destinataire" submitLabel="Ajouter le destinataire" onClose={() => setDialog(null)} onSubmit={addRecipient}
+            focusAfterSave={data => headingId(String(data.get("recipient")))}>
             <ChristmasChoiceField
               name="recipient"
               label="Destinataire"

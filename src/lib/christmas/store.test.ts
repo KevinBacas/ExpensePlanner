@@ -31,40 +31,40 @@ function edition(year = 2026): ChristmasEdition {
   };
 }
 
-test("round trips Christmas editions and updates one year", () => {
+test("round trips Christmas editions and updates one year", async () => {
   const localStorage = storage();
   const writer = createChristmasStore(() => localStorage);
-  assert.equal(writer.saveEdition(edition()), "saved");
-  assert.equal(writer.saveEdition(edition(2027)), "saved");
+  assert.equal(await writer.saveEdition(edition()), "saved");
+  assert.equal(await writer.saveEdition(edition(2027)), "saved");
   const changed = edition();
   changed.people[0].name = "Paul";
-  assert.equal(writer.saveEdition(changed), "saved");
+  assert.equal(await writer.saveEdition(changed), "saved");
   const reader = createChristmasStore(() => localStorage);
   assert.deepEqual(reader.getSnapshot(), { status: "ready", editions: [changed, edition(2027)] });
   assert.deepEqual(parseChristmasBackup(serializeChristmasBackup(reader.getSnapshot().editions)), [changed, edition(2027)]);
 });
 
-test("preserves earlier data on failed and stale writes", () => {
+test("preserves earlier data on failed and stale writes", async () => {
   const localStorage = storage();
   const writer = createChristmasStore(() => localStorage);
   const oldWriter = createChristmasStore(() => localStorage);
   const stale = oldWriter.getSnapshot();
-  assert.equal(writer.saveEdition(edition()), "saved");
+  assert.equal(await writer.saveEdition(edition()), "saved");
   const previous = writer.getSnapshot();
   const previousValue = localStorage.getItem(CHRISTMAS_STORAGE_KEY);
-  assert.equal(oldWriter.saveEdition(edition(2027), stale), "changed");
-  assert.equal(oldWriter.restore([edition(2027)], stale), "changed");
+  assert.equal(await oldWriter.saveEdition(edition(2027), stale), "changed");
+  assert.equal(await oldWriter.restore([edition(2027)], stale), "changed");
   localStorage.failWrites();
-  assert.equal(writer.saveEdition(edition(2027)), "failed");
-  assert.equal(writer.restore([edition(2027)]), "failed");
+  assert.equal(await writer.saveEdition(edition(2027)), "failed");
+  assert.equal(await writer.restore([edition(2027)]), "failed");
   assert.equal(writer.getSnapshot(), previous);
   assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), previousValue);
 });
 
-test("rejects dangling person references, duplicates and incompatible backups", () => {
+test("rejects dangling person references, duplicates and incompatible backups", async () => {
   const localStorage = storage();
   const writer = createChristmasStore(() => localStorage);
-  writer.saveEdition(edition());
+  await writer.saveEdition(edition());
   const before = localStorage.getItem(CHRISTMAS_STORAGE_KEY);
 
   const missingPayer = edition();
@@ -77,23 +77,23 @@ test("rejects dangling person references, duplicates and incompatible backups", 
   duplicatePledge.recipients[0].pledges.push({ personId: "papa", cents: 2 });
   for (const invalid of [[missingPayer], [fractional], [selfDelivery], [duplicatePledge], [edition(), edition()]]) {
     assert.throws(() => parseChristmasBackup(serializeChristmasBackup(invalid)));
-    assert.equal(writer.restore(invalid), "invalid");
+    assert.equal(await writer.restore(invalid), "invalid");
   }
   assert.throws(() => parseChristmasBackup('{"version":1,"entries":[]}'));
   assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), before);
 });
 
-test("allows a confirmed restore to recover from invalid storage", () => {
+test("allows a confirmed restore to recover from invalid storage", async () => {
   const localStorage = storage();
   localStorage.setItem(CHRISTMAS_STORAGE_KEY, "{");
   const writer = createChristmasStore(() => localStorage);
   assert.equal(writer.getSnapshot().status, "invalid");
-  assert.equal(writer.saveEdition(edition()), "invalid");
-  assert.equal(writer.restore([edition()]), "saved");
+  assert.equal(await writer.saveEdition(edition()), "invalid");
+  assert.equal(await writer.restore([edition()]), "saved");
   assert.deepEqual(writer.getSnapshot(), { status: "ready", editions: [edition()] });
 });
 
-test("loads a version 1 backup and preserves split payments in version 2", () => {
+test("loads a version 1 backup and preserves split payments in version 2", async () => {
   const legacyEdition = {
     ...edition(),
     recipients: [{
@@ -112,7 +112,7 @@ test("loads a version 1 backup and preserves split payments in version 2", () =>
 
   const updated = edition();
   updated.recipients[0].purchases[0].payments = [{ personId: "papa", cents: 700 }, { personId: "lea", cents: 800 }];
-  assert.equal(writer.saveEdition(updated), "saved");
+  assert.equal(await writer.saveEdition(updated), "saved");
   const persisted = localStorage.getItem(CHRISTMAS_STORAGE_KEY)!;
   assert.equal(JSON.parse(persisted).version, 2);
   assert.deepEqual(parseChristmasBackup(persisted), [updated]);
@@ -127,7 +127,7 @@ test("rejects a purchase without payments or with the same buyer twice", () => {
   assert.throws(() => parseChristmasBackup(serializeChristmasBackup([updated])));
 });
 
-test("keeps historical funding on load and unrelated writes, rejects changed self funding", () => {
+test("keeps historical funding on load and unrelated writes, rejects changed self funding", async () => {
   const localStorage = storage();
   const legacy = edition();
   legacy.recipients[0].pledges.push({ personId: "lea", cents: 100 });
@@ -139,17 +139,17 @@ test("keeps historical funding on load and unrelated writes, rejects changed sel
   assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), raw);
   const renamed = structuredClone(legacy);
   renamed.people[0].name = "Père";
-  assert.equal(writer.saveEdition(renamed), "saved");
+  assert.equal(await writer.saveEdition(renamed), "saved");
   const invalid = structuredClone(renamed);
   invalid.recipients[0].pledges[1].cents++;
-  assert.equal(writer.saveEdition(invalid), "invalid");
+  assert.equal(await writer.saveEdition(invalid), "invalid");
   const corrected = structuredClone(renamed);
   corrected.recipients[0].pledges.pop();
-  assert.equal(writer.saveEdition(corrected), "saved");
-  assert.equal(writer.saveEdition(renamed), "invalid");
+  assert.equal(await writer.saveEdition(corrected), "saved");
+  assert.equal(await writer.saveEdition(renamed), "invalid");
 });
 
-test("dormant delivery is normalized in memory without a read write", () => {
+test("dormant delivery is normalized in memory without a read write", async () => {
   const localStorage = storage();
   const old = edition();
   old.recipients[0].purchases[0].payments[0].cents = 2500;
@@ -159,11 +159,11 @@ test("dormant delivery is normalized in memory without a read write", () => {
   assert.equal(writer.getSnapshot().editions[0].recipients[0].delivery, null);
   assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), raw);
   localStorage.failWrites();
-  assert.equal(writer.saveEdition(writer.getSnapshot().editions[0]), "failed");
+  assert.equal(await writer.saveEdition(writer.getSnapshot().editions[0]), "failed");
   assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), raw);
 });
 
-test("refreshes external changes, invalid data and storage clear without rewriting", () => {
+test("refreshes external changes, invalid data and storage clear without rewriting", async () => {
   const localStorage = storage();
   const store = createChristmasStore(() => localStorage);
   const initial = store.getSnapshot();
@@ -173,12 +173,12 @@ test("refreshes external changes, invalid data and storage clear without rewriti
   localStorage.setItem(CHRISTMAS_STORAGE_KEY, raw);
   assert.notEqual(store.refresh(), initial);
   assert.deepEqual(store.getSnapshot().editions, [edition()]);
-  assert.equal(store.saveEdition(edition(2027), initial), "changed");
+  assert.equal(await store.saveEdition(edition(2027), initial), "changed");
   const valid = store.getSnapshot();
   localStorage.setItem(CHRISTMAS_STORAGE_KEY, '{ "broken":');
   assert.equal(store.refresh().status, "invalid");
   assert.equal(store.getRawData(), '{ "broken":');
-  assert.equal(store.restore([], valid), "changed");
+  assert.equal(await store.restore([], valid), "changed");
   assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), '{ "broken":');
   localStorage.setItem(CHRISTMAS_STORAGE_KEY, "");
   assert.equal(store.refresh().status, "invalid");
@@ -189,7 +189,7 @@ test("refreshes external changes, invalid data and storage clear without rewriti
   unsubscribe();
 });
 
-test("retries inaccessible storage and rejects stale recovery confirmations", () => {
+test("retries inaccessible storage and rejects stale recovery confirmations", async () => {
   const localStorage = storage();
   let accessible = false;
   const store = createChristmasStore(() => {
@@ -197,14 +197,43 @@ test("retries inaccessible storage and rejects stale recovery confirmations", ()
     return localStorage;
   });
   assert.equal(store.getSnapshot().status, "unavailable");
-  assert.equal(store.restore([]), "failed");
+  assert.equal(await store.restore([]), "failed");
   accessible = true;
   localStorage.setItem(CHRISTMAS_STORAGE_KEY, "broken");
   const invalid = store.refresh();
   assert.equal(invalid.status, "invalid");
   localStorage.setItem(CHRISTMAS_STORAGE_KEY, "another broken value");
-  assert.equal(store.restore([], invalid), "changed");
+  assert.equal(await store.restore([], invalid), "changed");
   assert.equal(store.getRawData(), "another broken value");
-  assert.equal(store.restore([], store.getSnapshot()), "saved");
+  assert.equal(await store.restore([], store.getSnapshot()), "saved");
   assert.deepEqual(store.getSnapshot().editions, []);
+});
+
+test("save, restore and reset recheck the reviewed snapshot after waiting for the lock", async () => {
+  const localStorage = storage();
+  const waiting: Array<() => void> = [];
+  const writer = createChristmasStore(() => localStorage, operation =>
+    new Promise(resolve => waiting.push(() => resolve(operation()))));
+  const initial = writer.getSnapshot();
+  const first = writer.saveEdition(edition());
+  const second = writer.saveEdition(edition(2027));
+  const restore = writer.restore([edition(2028)]);
+  const reset = writer.restore([]);
+  assert.equal(waiting.length, 4);
+  assert.equal(writer.getSnapshot(), initial);
+  assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), null);
+  for (const acquire of waiting) acquire();
+  assert.deepEqual(await Promise.all([first, second, restore, reset]), ["saved", "changed", "changed", "changed"]);
+  assert.deepEqual(parseChristmasBackup(localStorage.getItem(CHRISTMAS_STORAGE_KEY)!), [edition()]);
+});
+
+test("a rejected lock never falls back to writing without coordination", async () => {
+  const localStorage = storage();
+  const writer = createChristmasStore(() => localStorage, async () => { throw new Error("Denied"); });
+  const initial = writer.getSnapshot();
+  assert.equal(await writer.saveEdition(edition()), "failed");
+  assert.equal(await writer.restore([edition()]), "failed");
+  assert.equal(await writer.restore([]), "failed");
+  assert.equal(writer.getSnapshot(), initial);
+  assert.equal(localStorage.getItem(CHRISTMAS_STORAGE_KEY), null);
 });

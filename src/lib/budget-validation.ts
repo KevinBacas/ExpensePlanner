@@ -1,4 +1,5 @@
-import { FREQUENCY_ANNUAL_FACTOR, FREQUENCY_LABELS, TYPE_LABELS } from "./constants";
+import { FREQUENCY_LABELS, TYPE_LABELS } from "./constants";
+import { annualAmountCents } from "./budget-entry";
 import type { Entry } from "./types";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -27,10 +28,10 @@ export function isBudgetEntryList(value: unknown): value is Entry[] {
   for (const entry of value) {
     if (!isEntry(entry) || ids.has(entry.id)) return false;
     ids.add(entry.id);
-    const cents = Math.round(entry.amount * 100);
-    const annualCents = cents * FREQUENCY_ANNUAL_FACTOR[entry.frequency];
-    if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(annualCents) ||
-        annualCents > Number.MAX_SAFE_INTEGER - total) return false;
+    const annualCents = annualAmountCents(entry);
+    if (!Number.isSafeInteger(annualCents) || annualCents > Number.MAX_SAFE_INTEGER - total) {
+      return false;
+    }
     total += annualCents;
   }
   return true;

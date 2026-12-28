@@ -10,6 +10,11 @@ est stocké dans ton navigateur.
 
 ## Fonctionnalités
 
+Si tu as commencé une saisie dans Budget ou Noël, le navigateur peut te demander
+confirmation avant de revenir en arrière, d’avancer dans l’historique ou de recharger.
+Choisis de rester sur la page pour retrouver tes champs. Les brouillons ne sont pas
+enregistrés automatiquement.
+
 - **Mois type** : une seule saisie des entrées récurrentes (pas de saisie mois par mois).
 - **Trois types d'entrées** :
   - **Revenus** (salaire, prime, aide…)
@@ -20,15 +25,23 @@ est stocké dans ton navigateur.
   - **Annuel** — une fois par an
   - **Ponctuel** — une seule fois dans l'année
 - **Catégories** prédéfinies ou personnalisées, proposées à nouveau pour le même type d’entrée.
+  Dans le formulaire, tu peux changer de type et revenir à la catégorie en cours de saisie.
+  Si un filtre est vide, ajoute directement une entrée de ce type.
 - **Vue « Mois type »** avec le **reste disponible**, les moyennes mensuelles et une liste
   filtrable par type. Les entrées annuelles et ponctuelles sont lissées sur 12 mois.
 - **Vue « Année »** avec le **reste annuel** et le détail des totaux par catégorie.
   Sélectionne une catégorie pour retrouver ses entrées, puis reviens à la projection sans perdre ton filtre.
+- **Arrondis** — Chaque occurrence est arrondie au centime avant le calcul annuel.
+  Une ancienne entrée de 0,015 € par mois compte pour 0,24 € sur l’année.
+  Sa valeur d’origine reste dans la sauvegarde tant que tu ne modifies pas son montant.
+  Voir [la règle d’arrondi](docs/adr/0008-arrondi-budget-par-occurrence.md).
 - **Export Markdown** avec les deux résumés, les montants annuels par entrée et les totaux
   annuels par catégorie. Ce résumé en .md est destiné à la lecture.
 - **Sauvegarde JSON** pour télécharger le budget complet et le restaurer dans
   un autre navigateur. Si un budget existe déjà, l'app propose de le télécharger
-  avant de demander confirmation pour le remplacer.
+  avant de demander confirmation pour le remplacer. Vérifie le nom du fichier et le
+  nombre d’entrées avant et après restauration. Une alerte signale les sauvegardes vides
+  qui effaceraient tes entrées.
 - **Persistance locale** : tout est stocké dans le `localStorage` de ton
   navigateur. Les modifications de budget indépendantes entre onglets sont fusionnées.
   Si une même entrée est modifiée, Expense Planner te laisse choisir la version.
@@ -49,6 +62,12 @@ Les participations et compléments financent les cadeaux d’autres destinataire
 Le retrait d’une personne est confirmé avec un récapitulatif des données concernées.
 Les éditions sont conservées dans le navigateur. Les boutons **Sauvegarder Noël** et
 **Restaurer Noël** permettent de récupérer l’ensemble des éditions avec un fichier JSON.
+
+À partir de deux destinataires, sélectionne un prénom pour aller à sa fiche.
+La mention « À compléter » repère les fiches qui empêchent de terminer le bilan.
+Pour retirer une participation ou un complément, utilise le bouton de retrait ou
+saisis zéro sur la ligne existante, puis confirme. Pour créer une ligne, saisis
+un montant positif.
 
 Le bilan se met à jour quand un autre onglet modifie Noël. Si un formulaire est ouvert,
 ta saisie reste disponible. En cas de conflit, recopie les valeurs que tu souhaites
@@ -120,6 +139,14 @@ Les tests navigateur démarrent le build local sur le port 3217 et utilisent des
 | `npm run lint` | Vérifie le code avec ESLint. |
 | `npm test` | Vérifie la persistance du budget et le modèle métier de Noël. |
 | `npm run test:e2e` | Vérifie les parcours de données dans Chromium sur un build local. |
+| `npm run skills:check` | Contrôle les noms et le contenu des skills locaux, hors ligne. |
+
+## Repères pour contribuer
+
+- [Produit](PRODUCT.md) et [design Pin et ivoire](DESIGN.md)
+- [Glossaire](GLOSSARY.md) et [décisions d’architecture](docs/adr/)
+- [Conventions de développement](CODING_STANDARDS.md) et [consignes des agents](AGENTS.md)
+- [Inventaire, mise à jour et réutilisation privée des skills](docs/agents/skills.md)
 
 ## Stack technique
 

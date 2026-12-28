@@ -1,3 +1,4 @@
+import { entryFields, sameEntry } from "./budget-entry";
 import { isBudgetEntryList } from "./budget-validation";
 import { STORAGE_KEY } from "./constants";
 import { createLocalId } from "./id";
@@ -35,19 +36,6 @@ const SERVER_SNAPSHOT: BudgetStoreSnapshot = {
 
 export function getBudgetServerSnapshot(): BudgetStoreSnapshot {
   return SERVER_SNAPSHOT;
-}
-
-function sameEntry(a: Entry, b: Entry): boolean {
-  return a.id === b.id && a.type === b.type && a.category === b.category &&
-    a.label === b.label && a.amount === b.amount && a.frequency === b.frequency &&
-    a.createdAt === b.createdAt;
-}
-
-function entryFields(input: EntryInput): EntryInput {
-  return {
-    type: input.type, category: input.category, label: input.label,
-    amount: input.amount, frequency: input.frequency,
-  };
 }
 
 export function createBudgetStore({
@@ -159,18 +147,13 @@ export function createBudgetStore({
     }
   }
 
-  function addEntryWithId(input: EntryInput): Promise<BudgetWriteResult> {
+  function addEntry(input: EntryInput): Promise<BudgetWriteResult> {
     const entry: Entry = { ...entryFields(input), id: createId(), createdAt: now() };
     return coordinated((storage) => {
       if (snapshot.status !== "ready") return { status: "invalid", reason: "storage" };
       const result = persist([...snapshot.entries, entry], storage);
       return result.status === "saved" ? { status: "saved", entryId: entry.id } : result;
     });
-  }
-
-  async function addEntry(input: EntryInput): Promise<BudgetWriteResult> {
-    const result = await addEntryWithId(input);
-    return result.status === "saved" ? { status: "saved" } : result;
   }
 
   function updateEntry(original: Entry, input: EntryInput): Promise<BudgetWriteResult> {
@@ -206,7 +189,7 @@ export function createBudgetStore({
     return restoreEntries([], expectedVersion);
   }
 
-  return { getSnapshot, subscribe, refresh, addEntry, addEntryWithId, updateEntry, removeEntry, restoreEntries, resetBudget };
+  return { getSnapshot, subscribe, refresh, addEntry, updateEntry, removeEntry, restoreEntries, resetBudget };
 }
 
 export const budgetStore = createBudgetStore({

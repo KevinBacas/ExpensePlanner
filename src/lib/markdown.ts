@@ -3,17 +3,12 @@ import {
   TYPE_LABELS,
   TYPE_PLURAL_LABELS,
 } from "./constants";
-import { annualAmount, formatCurrency, monthlyAverageAmount } from "./format";
+import { annualAmount, monthlyAverageAmount } from "./budget-entry";
+import { formatCurrency } from "./format";
+import type { BudgetProjection } from "./summary";
 import type { Entry, EntryType, Summary } from "./types";
 
 export type MarkdownView = "month" | "annual";
-
-interface MarkdownExportOptions {
-  entries: Entry[];
-  view: MarkdownView;
-  monthlySummary: Summary;
-  annualSummary: Summary;
-}
 
 const SECTION_ORDER: EntryType[] = ["income", "expense", "saving"];
 
@@ -46,38 +41,19 @@ function buildEntryRows(entries: Entry[]): string[] {
   );
 }
 
-function buildCategoryRows(entries: Entry[]): string[] {
-  const totals = new Map<string, { type: EntryType; amount: number }>();
-
-  for (const entry of entries) {
-    const key = `${entry.type}:${entry.category}`;
-    const current = totals.get(key);
-    totals.set(key, {
-      type: entry.type,
-      amount: (current?.amount ?? 0) + annualAmount(entry),
-    });
-  }
-
+function buildCategoryRows(totals: BudgetProjection["annualCategoryTotals"]): string[] {
   return SECTION_ORDER.flatMap((type) =>
-    Array.from(totals.entries())
-      .filter(([, total]) => total.type === type)
-      .sort(([, a], [, b]) => b.amount - a.amount)
-      .map(([key, total]) => {
-        const category = key.slice(type.length + 1);
-        return `| ${TYPE_PLURAL_LABELS[type]} | ${escapeMarkdown(category)} | ${formatCurrency(total.amount)} |`;
-      }),
+    totals[type].map(({ category, amount }) =>
+      `| ${TYPE_PLURAL_LABELS[type]} | ${escapeMarkdown(category)} | ${formatCurrency(amount)} |`,
+    ),
   );
 }
 
-export function buildBudgetMarkdown({
-  entries,
-  view,
-  monthlySummary,
-  annualSummary,
-}: MarkdownExportOptions): string {
+export function buildBudgetMarkdown(projection: BudgetProjection, view: MarkdownView): string {
+  const { entries, monthlySummary, annualSummary, annualCategoryTotals } = projection;
   const viewLabel = view === "month" ? "Mois type" : "Projection annuelle";
   const entryRows = buildEntryRows(entries);
-  const categoryRows = buildCategoryRows(entries);
+  const categoryRows = buildCategoryRows(annualCategoryTotals);
 
   return [
     `# Mon budget type — ${viewLabel}`,

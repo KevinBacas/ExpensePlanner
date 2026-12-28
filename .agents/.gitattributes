@@ -1,0 +1,4 @@
+# Preserve upstream bytes and Markdown line breaks for the locked copies.
+skills/** -text
+skills/**/*.md whitespace=-trailing-space
+skills/**/*.cmd whitespace=cr-at-eol

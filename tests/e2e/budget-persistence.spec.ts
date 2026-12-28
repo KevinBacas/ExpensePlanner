@@ -113,6 +113,62 @@ test("un budget corrompu est téléchargeable tel quel et peut être restauré",
   await expect(page.getByRole("button", { name: "Ajouter une entrée" })).toBeVisible();
 });
 
+test("une lecture de sauvegarde tardive laisse la modification en cours au premier plan", async ({ page }) => {
+  await openBudget(page);
+  await page.evaluate(() => {
+    const read = File.prototype.text;
+    File.prototype.text = async function () {
+      await new Promise<void>(resolve => window.addEventListener("finish-file", () => resolve(), { once: true }));
+      return read.call(this);
+    };
+  });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "vide.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, entries: [] })),
+  });
+  await expect(page.getByText("Lecture en cours…")).toBeVisible();
+  await editAmount(page, "Loyer", "550");
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-file")));
+  await expect(page.getByText("Lecture en cours…")).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  const amount = page.getByRole("textbox", { name: "Montant (€)" });
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveValue("550");
+});
+
+test("une sauvegarde vide annonce les entrées qui seront supprimées avant confirmation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openBudget(page);
+  const name = "budget-" + "2026".repeat(12) + ".json";
+  await page.locator('input[type="file"]').setInputFiles({
+    name, mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, entries: [] })),
+  });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(name);
+  await expect(dialog).toContainText("2 entrées");
+  await expect(dialog).toContainText(/sauvegarde est vide/i);
+  await expect(dialog.getByRole("button", { name: "Annuler" })).toBeFocused();
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(await storedEntries(page)).toEqual(initial);
+});
+
+test("une réinitialisation signale le budget restauré entre-temps dans un autre onglet", async ({ page, context }) => {
+  await openBudget(page, "données illisibles");
+  await page.getByRole("button", { name: "Réinitialiser le budget" }).click();
+  const other = await context.newPage();
+  await openBudget(other);
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Confirmer la réinitialisation" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("changé");
+  await expect(dialog).toContainText("2 entrées");
+  await expect(dialog.getByRole("button", { name: "Télécharger le budget actuel" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  expect(await storedEntries(page)).toEqual(initial);
+});
+
 test("une restauration qui ferait disparaître une modification concurrente demande une nouvelle confirmation", async ({ page, context }) => {
   await openBudget(page);
   const second = await context.newPage();

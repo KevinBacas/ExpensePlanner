@@ -73,6 +73,19 @@ test("person removal plans whole fiche, shared and sole purchases, delivery and 
  }
 });
 
+test("the removal preview clears delivery when another person's withdrawal consumes the remainder", () => {
+  const edition = fixture();
+  edition.recipients[0].pledges = [{ personId: "n", cents: 1000 }, { personId: "p", cents: 3000 }];
+  const plan = planPersonRemoval(edition, "n");
+  assert.ok(plan.ok);
+  const [impact] = plan.impact.affected;
+  assert.equal(impact.before.remainderCents, 1000);
+  assert.equal(impact.after.remainderCents, 0);
+  assert.equal(impact.deliveryRemoved, true);
+  assert.equal(plan.edition.recipients[0].delivery, null);
+  assert.equal(edition.recipients[0].delivery?.paidById, "p");
+});
+
 test("historical single-buyer backups migrate without losing self funding", () => {
  const e=fixture();
  e.recipients[0].pledges.push({personId:"l",cents:100});

@@ -1,5 +1,5 @@
-import { FREQUENCY_ANNUAL_FACTOR } from "./constants";
-import type { Entry, Summary } from "./types";
+import { annualAmountCents } from "./budget-entry";
+import type { CategoryTotal, Entry, EntryType, Summary } from "./types";
 
 function summarizePeriod(annualCents: Summary, months: number): Summary {
   const centsPerEuro = 100;
@@ -15,15 +15,29 @@ function summarizePeriod(annualCents: Summary, months: number): Summary {
   };
 }
 
-export function buildBudgetSummaries(entries: Entry[]): {
+export interface BudgetProjection {
+  entries: Entry[];
   monthlySummary: Summary;
   annualSummary: Summary;
-} {
+  annualCategoryTotals: Record<EntryType, CategoryTotal[]>;
+}
+
+function sortedCategories(totalsCents: Map<string, number>): CategoryTotal[] {
+  return Array.from(totalsCents, ([category, cents]) => ({ category, amount: cents / 100 }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+export function buildBudgetProjection(entries: Entry[]): BudgetProjection {
   const annualCents = { income: 0, expense: 0, saving: 0 };
+  const categories: Record<EntryType, Map<string, number>> = {
+    income: new Map(), expense: new Map(), saving: new Map(),
+  };
 
   for (const entry of entries) {
-    const amount = Math.round(entry.amount * 100) * FREQUENCY_ANNUAL_FACTOR[entry.frequency];
-    annualCents[entry.type] += amount;
+    const cents = annualAmountCents(entry);
+    annualCents[entry.type] += cents;
+    const byCategory = categories[entry.type];
+    byCategory.set(entry.category, (byCategory.get(entry.category) ?? 0) + cents);
   }
 
   const totals = {
@@ -32,7 +46,13 @@ export function buildBudgetSummaries(entries: Entry[]): {
   };
 
   return {
+    entries,
     monthlySummary: summarizePeriod(totals, 12),
     annualSummary: summarizePeriod(totals, 1),
+    annualCategoryTotals: {
+      income: sortedCategories(categories.income),
+      expense: sortedCategories(categories.expense),
+      saving: sortedCategories(categories.saving),
+    },
   };
 }

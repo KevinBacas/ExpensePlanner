@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BudgetBackupActions } from "@/components/BudgetBackupActions";
+import { BudgetBackupActions, budgetFileAction } from "@/components/BudgetBackupActions";
 import { BudgetIcon } from "@/components/BudgetIcon";
 import { CategoryBreakdown } from "@/components/CategoryBreakdown";
-import { EntryDialog } from "@/components/EntryDialog";
+import { EntryDialog, type EntrySuccess } from "@/components/EntryDialog";
 import { EntryList, type CategorySelection, type EntryFilter } from "@/components/EntryList";
 import { ExportMarkdownButton } from "@/components/ExportMarkdownButton";
 import { PlannerHeader } from "@/components/PlannerHeader";
@@ -12,17 +12,21 @@ import { SummaryCards } from "@/components/SummaryCards";
 import { ViewTabs, type View } from "@/components/ViewTabs";
 import { useEntries } from "@/hooks/useEntries";
 import { formatCurrency } from "@/lib/format";
-import type { Entry, EntryInput, EntryType } from "@/lib/types";
+import { sameEntryInput } from "@/lib/budget-entry";
+import type { Entry, EntryType } from "@/lib/types";
 
-type Success = { kind: "add" | "update" | "remove"; data?: EntryInput; id?: string };
+function successMessage(success: EntrySuccess) {
+  if (success.kind === "remove") return "Entrée supprimée";
+  const { label, category } = success.data;
+  return `${label || category} ${success.kind === "add" ? "ajouté" : "modifié"}`;
+}
 
 export function BudgetDashboard() {
   const [view, setView] = useState<View>("month");
   const [filter, setFilter] = useState<EntryFilter>("all");
   const [drilling, setDrilling] = useState(false);
   const [category, setCategory] = useState<CategorySelection | null>(null);
-  const [success, setSuccess] = useState<Success | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [success, setSuccess] = useState<EntrySuccess | null>(null);
   const monthButton = useRef<HTMLButtonElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState<Entry | "new" | null>(null);
@@ -30,9 +34,9 @@ export function BudgetDashboard() {
   const restorePosition = useRef(false);
   const focusEntry = useRef<string | null>(null);
   const {
-    snapshot, entries, addEntry, removeEntry, updateEntry, restoreEntries, resetBudget, refresh,
-    monthlySummary, annualSummary, annualCategoryTotals,
+    snapshot, projection, addEntry, removeEntry, updateEntry, restoreEntries, resetBudget, refresh,
   } = useEntries();
+  const { entries, monthlySummary, annualSummary } = projection;
   const empty = snapshot.hasKnownBudget && entries.length === 0;
   const isMonthly = empty || view === "month";
   const filesFirst = snapshot.status !== "ready" || !snapshot.canWrite || empty;
@@ -81,14 +85,14 @@ export function BudgetDashboard() {
     setView("annual");
   }
 
-  function reportSuccess(kind: Success["kind"], data?: EntryInput, id?: string) {
-    setSuccess({ kind, data, id });
-    const name = data?.label || data?.category || "Entrée";
-    setAnnouncement(kind === "remove" ? "Entrée supprimée." : `${name} ${kind === "add" ? "ajouté" : "modifié"}.`);
+  function reportSuccess(result: EntrySuccess) {
+    setSuccess(result);
+    if (result.kind === "add") setView("month");
+    const data = result.kind === "remove" ? null : result.data;
     if (category) {
       if (data?.category !== category.category || data?.type !== category.type) setCategory(null);
-    } else if (kind === "remove") setFilter("all");
-    else if (data && filter !== "all" && filter !== data.type) setFilter(data.type);
+    } else if (!data) setFilter("all");
+    else if (filter !== "all" && filter !== data.type) setFilter(data.type);
   }
 
   function showEntry(id: string) {
@@ -108,49 +112,46 @@ export function BudgetDashboard() {
 
   function startEntry() {
     setSuccess(null);
-    setAnnouncement("");
-    setView("month");
     setActive("new");
   }
 
   const initialType = category?.type ?? (filter === "all" ? "expense" : filter);
   const backupActions = <BudgetBackupActions key="files" snapshot={snapshot} onRestore={restoreEntries} onReset={resetBudget} onRefresh={refresh}>
-    {snapshot.hasKnownBudget && <ExportMarkdownButton entries={entries} view={view} monthlySummary={monthlySummary} annualSummary={annualSummary} />}
+    {snapshot.hasKnownBudget && <ExportMarkdownButton className={budgetFileAction} projection={projection} view={view} />}
   </BudgetBackupActions>;
 
-  const savedEntry = success?.id ? entries.find((entry) => entry.id === success.id) : undefined;
-  const data = success?.data;
-  const visibleSuccess = success && (!success.id || (savedEntry && data &&
-    savedEntry.type === data.type && savedEntry.category === data.category &&
-    savedEntry.label === data.label && savedEntry.amount === data.amount && savedEntry.frequency === data.frequency))
-    ? success : null;
-  const successName = success?.data?.label || success?.data?.category || "Entrée";
+  const saved = success && success.kind !== "remove" ? success : null;
+  const entryId = saved?.id;
+  const visibleSuccess = saved && entryId && !entries.some(entry =>
+    entry.id === entryId && sameEntryInput(entry, saved.data)
+  ) ? null : success;
+  const announcement = visibleSuccess ? successMessage(visibleSuccess) : "";
   return (
     <>
       <a href="#budget" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:m-3 focus:rounded-lg focus:bg-budget-surface focus:p-3">
         Aller au budget
       </a>
       <PlannerHeader active="budget" />
-      <main id="budget" className="mx-auto w-full max-w-6xl px-5 pt-7 pb-14 sm:px-8 sm:pt-11">
-        <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:mb-7 sm:flex-row sm:items-end">
-          <div className="min-w-0">
-            <h1 className="wrap-anywhere text-4xl font-semibold tracking-[-0.06em] sm:text-[3.5rem] sm:leading-none">Mon budget</h1>
-            <p className="mt-2 text-sm text-budget-muted sm:mt-3 sm:text-base">
-              {empty ? "Commence par un revenu, une dépense ou une épargne." : isMonthly ? "Les montants annuels et ponctuels sont répartis sur 12 mois." : "Ton budget projeté sur 12 mois."}
-            </p>
-          </div>
+      <main id="budget" className="mx-auto w-full max-w-6xl px-5 pt-7 pb-14 wrap-anywhere sm:px-8 sm:pt-11">
+        <div className={`mb-5 grid items-center gap-x-3 gap-y-3 sm:mb-7 sm:gap-y-2 ${empty ? "sm:grid-cols-[1fr_auto]" : "min-[23rem]:grid-cols-[1fr_auto]"}`}>
+          <h1 className="wrap-anywhere text-4xl font-semibold tracking-[-0.06em] sm:text-[3.5rem] sm:leading-none">Mon budget</h1>
+          <p className="text-sm text-budget-muted min-[23rem]:col-span-full sm:col-span-1 sm:text-base">
+            {empty ? "Commence par un revenu, une dépense ou une épargne." : isMonthly ? "Les montants annuels et ponctuels sont répartis sur 12 mois." : "Ton budget projeté sur 12 mois."}
+          </p>
           {snapshot.hasKnownBudget && <button ref={addButton} type="button" disabled={!snapshot.canWrite}
             onClick={startEntry}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover disabled:opacity-50">
-            <BudgetIcon name="plus" className="size-4" /> {empty ? "Ajouter ma première entrée" : "Ajouter une entrée"}
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-budget-accent px-4 text-sm font-semibold text-budget-on-accent hover:bg-budget-accent-hover disabled:opacity-50 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-end ${empty ? "" : "min-[23rem]:col-start-2 min-[23rem]:row-start-1"}`}>
+            <BudgetIcon name="plus" className="size-4 shrink-0" />
+            {empty ? "Ajouter ma première entrée" : <span>Ajouter<span className="sr-only sm:not-sr-only"> une entrée</span></span>}
           </button>}
         </div>
         <p role="status" className="sr-only">{announcement}</p>
         {visibleSuccess && <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-budget-line bg-budget-positive p-3 text-sm">
           <p className="min-w-0 wrap-anywhere font-semibold">
-            {visibleSuccess.kind === "remove" ? "Entrée supprimée" : <>{successName} {visibleSuccess.kind === "add" ? "ajouté" : "modifié"} · {formatCurrency(visibleSuccess.data!.amount)} {visibleSuccess.data!.frequency === "monthly" ? "par mois" : visibleSuccess.data!.frequency === "annual" ? "par an" : "en une fois"}</>}
+            {announcement}
+            {saved && <> · {formatCurrency(saved.data.amount)} {saved.data.frequency === "monthly" ? "par mois" : saved.data.frequency === "annual" ? "par an" : "en une fois"}</>}
           </p>
-          {visibleSuccess.id && <button type="button" onClick={() => showEntry(visibleSuccess.id!)} className="min-h-11 rounded-lg px-2 font-semibold text-budget-accent underline">Voir l’entrée</button>}
+          {entryId && <button type="button" onClick={() => showEntry(entryId)} className="min-h-11 rounded-lg px-2 font-semibold text-budget-accent underline">Voir l’entrée</button>}
           <button type="button" aria-label="Fermer la confirmation" onClick={() => setSuccess(null)} className="ml-auto grid size-11 place-items-center rounded-lg hover:bg-budget-subtle"><BudgetIcon name="close" className="size-4" /></button>
         </div>}
         {snapshot.hasKnownBudget && !empty && <div className="mb-5">
@@ -163,9 +164,9 @@ export function BudgetDashboard() {
             {snapshot.hasKnownBudget && !empty && (isMonthly ? <>
               {drilling && <button type="button" onClick={returnToProjection} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-budget-accent hover:bg-budget-subtle">Retour à la projection</button>}
               <EntryList entries={entries} canWrite={snapshot.canWrite} filter={filter} onFilter={setFilter}
-                category={category} onClearCategory={() => setCategory(null)} onEdit={setActive} />
+                category={category} onClearCategory={() => setCategory(null)} onAdd={startEntry} onEdit={setActive} />
             </> : (
-              <CategoryBreakdown totals={annualCategoryTotals} onSelect={showCategory} />
+              <CategoryBreakdown projection={projection} onSelect={showCategory} />
             ))}
             {!filesFirst && backupActions}
           </div>
@@ -180,7 +181,7 @@ export function BudgetDashboard() {
             onSuccess={reportSuccess}
             onClose={(restoreAddFocus) => {
               setActive(null);
-              if (restoreAddFocus) addButton.current?.focus();
+              if (restoreAddFocus || view === "annual") addButton.current?.focus();
             }}
           />
         )}

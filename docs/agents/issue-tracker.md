@@ -22,5 +22,9 @@ Use the `pr` skill for pull request descriptions.
 
 ## Skill operations
 
-- When a skill says to publish to the issue tracker, create a GitHub issue.
+- Draft specifications locally by default. Publish a GitHub issue only when the user requests publication. Do not send a draft or change labels as a side effect of planning.
 - When a skill says to fetch the relevant ticket, read the corresponding GitHub issue, including its comments and labels.
+
+## Triage labels for to-spec
+
+The tracker has no dedicated readiness label. Represent the `ready-for-agent` role in the body with **Prête à implémenter** once the scope and test boundaries are confirmed. If publication is requested, check current labels with `gh label list`. Use `ready-for-agent` if it exists. Otherwise retain the body marker and publish without a readiness label. Do not create labels or substitute `enhancement`, which describes the type of work.

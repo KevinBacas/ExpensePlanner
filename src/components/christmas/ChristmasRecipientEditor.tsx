@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { parseEuroCents } from "@/lib/christmas/money";
 import { getEligiblePeople, type ChristmasCommand } from "@/lib/christmas/edition";
 import { createLocalId } from "@/lib/id";
 import type { ChristmasWriteResult } from "@/lib/christmas/store";
 import type { ChristmasEdition, ChristmasRecipient, GiftPurchase, Participation } from "@/lib/christmas/types";
 import { ChristmasChoiceField } from "./ChristmasChoiceField";
-import { ChristmasFormDialog } from "./ChristmasFormDialog";
+import { ChristmasFormDialog, type ChristmasFormResult } from "./ChristmasFormDialog";
 import { ChristmasPurchasePayments } from "./ChristmasPurchasePayments";
 import { field, fieldLabel, getPersonNames, getWriteError } from "./ui";
 
@@ -20,14 +20,17 @@ interface ChristmasRecipientEditorProps {
   edit: RecipientEdit;
   recipient: ChristmasRecipient;
   edition: ChristmasEdition;
-  onCommand: (command: ChristmasCommand) => ChristmasWriteResult;
+  onCommand: (command: ChristmasCommand) => Promise<ChristmasWriteResult>;
   onClose: () => void;
 }
 
-const moneyError = "Saisis un montant en euros avec deux décimales au maximum.";
+const moneyError = "Saisis un montant supérieur à 0 € avec deux décimales au maximum.";
 
 export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, onClose }: ChristmasRecipientEditorProps) {
-  const [errorBuyer, setErrorBuyer] = useState<{ id: string } | null>(null);
+  const [errorBuyer, setErrorBuyer] = useState<string | null>(null);
+  const [invalidAmount, setInvalidAmount] = useState(false);
+  const amountInput = useRef<HTMLInputElement>(null);
+  const amountHintId = useId();
   const people = edition.people;
   const names = getPersonNames(people);
   const title = {
@@ -37,16 +40,11 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
     delivery: "Remise du reste à offrir à",
   }[edit.kind] + " " + names.get(recipient.personId);
 
-  function submit(form: FormData): string | null {
+  async function submit(form: FormData): Promise<ChristmasFormResult> {
     const personId = String(form.get("person") ?? "");
     let command: ChristmasCommand;
     const recipientId = recipient.personId;
 
-    if (form.get("action") === "remove" && (edit.kind === "pledge" || edit.kind === "overrun") && edit.row) {
-      const result = onCommand({ type: edit.kind === "pledge" ? "set-pledge" : "set-overrun",
-        recipientId, personId: edit.row.personId, cents: 0 });
-      return result === "saved" ? null : getWriteError(result);
-    }
     switch (edit.kind) {
       case "purchase": {
         const label = String(form.get("label") ?? "").trim();
@@ -57,8 +55,8 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
         for (const buyer of buyers) {
           const paid = parseEuroCents(String(form.get(`payment:${buyer}`) ?? ""));
           if (paid === null || paid === 0) {
-            setErrorBuyer({ id: buyer });
-            return "Corrige le montant indiqué avant d’enregistrer.";
+            setErrorBuyer(buyer);
+            return { kind: "field-error" };
           }
           payments.push({ personId: buyer, cents: paid });
         }
@@ -70,8 +68,13 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
       case "overrun": {
         const participant = edit.row?.personId ?? personId;
         if (!participant) return "Choisis une personne.";
-        const cents = parseEuroCents(String(form.get("amount") ?? ""));
-        if (cents === null) return moneyError;
+        const removing = edit.row && form.get("action") === "remove";
+        const cents = removing ? 0 : parseEuroCents(String(form.get("amount") ?? ""));
+        if (cents === 0 && edit.row && !removing) return { kind: "confirm-removal" };
+        if (cents === null || (cents === 0 && !edit.row)) {
+          setInvalidAmount(true);
+          return { kind: "field-error" };
+        }
         command = { type: edit.kind === "pledge" ? "set-pledge" : "set-overrun", recipientId, personId: participant, cents };
         break;
       }
@@ -83,7 +86,7 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
       }
     }
 
-    const result = onCommand(command);
+    const result = await onCommand(command);
     return result === "saved" ? null : getWriteError(result);
   }
 
@@ -95,9 +98,19 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
   const amount = edit.kind === "pledge" || edit.kind === "overrun" ? edit.row?.cents : undefined;
   const fixedParticipant = (edit.kind === "pledge" || edit.kind === "overrun") && edit.row;
 
+  function keepLine() {
+    const input = amountInput.current;
+    if (!input) return;
+    if (parseEuroCents(input.value) === 0) input.value = input.defaultValue;
+    input.focus();
+  }
+
   return (
     <ChristmasFormDialog title={title} onClose={onClose} onSubmit={submit}
-      removeLabel={fixedParticipant ? edit.kind === "pledge" ? "Retirer la participation" : "Retirer le complément" : undefined}>
+      removal={fixedParticipant ? {
+        label: edit.kind === "pledge" ? "Retirer la participation" : "Retirer le complément",
+        onKeep: keepLine,
+      } : undefined}>
       {edit.kind === "purchase" && (
         <label className={fieldLabel}>
           Libellé de l’achat
@@ -128,8 +141,16 @@ export function ChristmasRecipientEditor({ edit, recipient, edition, onCommand, 
       {(edit.kind === "pledge" || edit.kind === "overrun") && (
         <label className={fieldLabel}>
           Montant en euros
-          <input className={field} name="amount" inputMode="decimal" defaultValue={amount === undefined ? "" : String(amount / 100).replace(".", ",")} required />
-          {fixedParticipant && <span className="mt-1 block text-xs font-normal text-budget-muted">Saisis 0 € pour retirer ce montant.</span>}
+          <input ref={amountInput} className={field} name="amount" inputMode="decimal"
+            autoComplete="off" defaultValue={amount === undefined ? "" : String(amount / 100).replace(".", ",")} required
+            aria-invalid={invalidAmount || undefined}
+            aria-describedby={invalidAmount || fixedParticipant ? amountHintId : undefined}
+            onChange={() => setInvalidAmount(false)} />
+          {invalidAmount ? (
+            <span id={amountHintId} role="alert" className="mt-1 block text-sm text-budget-danger">{moneyError}</span>
+          ) : fixedParticipant && (
+            <span id={amountHintId} className="mt-1 block text-xs font-normal text-budget-muted">À 0 €, tu devras confirmer le retrait de cette ligne.</span>
+          )}
         </label>
       )}
     </ChristmasFormDialog>

@@ -1,39 +1,44 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { withChristmasWriteLock } from "@/lib/christmas/store";
 import { useChristmasEditing } from "@/hooks/useChristmasEditing";
 import { dangerAction, dialogClass, primaryAction, textAction } from "./ui";
+
+export type ChristmasFormResult = string | null | { kind: "field-error" } | { kind: "confirm-removal" };
 
 interface ChristmasFormDialogProps {
   title: string;
   children: ReactNode;
   onClose: () => void;
-  onSubmit: (data: FormData) => string | null;
+  onSubmit: (data: FormData) => Promise<ChristmasFormResult>;
   submitLabel?: string;
   destructive?: boolean;
-  removeLabel?: string;
+  focusAfterSave?: string | ((data: FormData) => string);
+  removal?: { label: string; onKeep: () => void };
 }
 
 function formSignature(form: HTMLFormElement) {
   return JSON.stringify(Array.from(new FormData(form).entries()));
 }
 
-export function ChristmasFormDialog({ title, children, onClose, onSubmit, submitLabel = "Enregistrer", destructive = false, removeLabel }: ChristmasFormDialogProps) {
+export function ChristmasFormDialog({ title, children, onClose, onSubmit, submitLabel = "Enregistrer", destructive = false, focusAfterSave, removal }: ChristmasFormDialogProps) {
   const { register, conflicted } = useChristmasEditing();
   useLayoutEffect(register, [register]);
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const initial = useRef("");
   const continueButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const formError = useRef<HTMLParagraphElement>(null);
   const titleId = useId();
-  const [error, setError] = useState<string | null>(null);
-  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const [result, setResult] = useState<ChristmasFormResult>(null);
+  const confirmRemoval = typeof result === "object" && result?.kind === "confirm-removal";
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const previousFocus = useRef<HTMLElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const savedTarget = useRef<string | undefined>(undefined);
 
   function isDirty() {
     return form.current && formSignature(form.current) !== initial.current;
@@ -41,13 +46,25 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
 
   useEffect(() => {
     const element = dialog.current;
-    if (!opener.current) opener.current = document.activeElement as HTMLElement | null;
+    const sectionTitle = element?.closest("article, section")?.getAttribute("aria-labelledby");
+    const active = document.activeElement;
+    if (!opener.current && active instanceof HTMLElement && active !== document.body) {
+      opener.current = active;
+    }
     initial.current = form.current ? formSignature(form.current) : "";
     element?.showModal();
     return () => {
       element?.close();
       queueMicrotask(() => {
-        if (!element?.open && opener.current?.isConnected) opener.current.focus();
+        if (element?.open) return;
+        const target = savedTarget.current ?? (!opener.current?.isConnected ? sectionTitle : null);
+        if (!target) {
+          opener.current?.focus();
+          return;
+        }
+        const heading = document.getElementById(target);
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: "start" });
       });
     };
   }, []);
@@ -69,6 +86,13 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
       previousFocus.current = null;
     }
   }, [confirmAbandon]);
+
+  useEffect(() => {
+    if (busy) return;
+    if (typeof result === "string") formError.current?.focus();
+    else if (result?.kind === "field-error") form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    else if (confirmRemoval) keepButton.current?.focus();
+  }, [busy, result, confirmRemoval]);
 
   function requestClose() {
     if (submitting.current) return;
@@ -101,7 +125,7 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
         inert={busy}
         className="mt-4 space-y-4"
         onChange={() => {
-          if (error) setError(null);
+          if (result) setResult(null);
         }}
         onSubmit={async (event) => {
           event.preventDefault();
@@ -111,11 +135,14 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
           submitting.current = true;
           setBusy(true);
           try {
-            const failure = await withChristmasWriteLock(() => dialog.current?.open ? onSubmit(data) : null);
-            setError(failure);
-            if (!failure) onClose();
+            const outcome = await onSubmit(data);
+            setResult(outcome);
+            if (outcome === null) {
+              savedTarget.current = typeof focusAfterSave === "function" ? focusAfterSave(data) : focusAfterSave;
+              onClose();
+            }
           } catch {
-            setError("Impossible d’enregistrer. Vérifie le stockage du navigateur et réessaie.");
+            setResult("Impossible d’enregistrer. Vérifie le stockage du navigateur et réessaie.");
           } finally {
             submitting.current = false;
             setBusy(false);
@@ -123,21 +150,24 @@ export function ChristmasFormDialog({ title, children, onClose, onSubmit, submit
         }}
       >
         {children}
-        {error && <p role="alert" className="wrap-anywhere text-sm text-budget-danger">{error}</p>}
+        {typeof result === "string" && <p ref={formError} role="alert" tabIndex={-1} className="wrap-anywhere text-sm text-budget-danger">{result}</p>}
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" className={textAction} onClick={requestClose}>Annuler</button>
           <button type="submit" disabled={conflicted || busy} className={destructive ? dangerAction : primaryAction}>
             {busy ? "Enregistrement…" : submitLabel}
           </button>
         </div>
-        {removeLabel && (confirmRemoval ? <div className="space-y-2 rounded-lg bg-budget-alert p-3">
-          <p className="text-sm">Confirmer le retrait de cette ligne ?</p>
+        {removal && (confirmRemoval ? <div className="space-y-2 rounded-lg bg-budget-alert p-3">
+          <p role="status" className="text-sm">Confirmer le retrait de cette ligne ?</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={textAction} onClick={() => setConfirmRemoval(false)}>Garder la ligne</button>
-            <button type="submit" name="action" value="remove" formNoValidate disabled={conflicted} className={dangerAction}>{removeLabel}</button>
+            <button ref={keepButton} type="button" className={textAction} onClick={() => {
+              setResult(null);
+              removal.onKeep();
+            }}>Garder la ligne</button>
+            <button type="submit" name="action" value="remove" formNoValidate disabled={conflicted} className={dangerAction}>{removal.label}</button>
           </div>
         </div> : <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium text-budget-danger underline"
-          onClick={() => setConfirmRemoval(true)}>{removeLabel}</button>)}
+          onClick={() => setResult({ kind: "confirm-removal" })}>{removal.label}</button>)}
       </form>
       {confirmAbandon && <div className="mt-4 space-y-4">
         <p className="text-sm text-budget-muted">Les modifications de cette saisie seront perdues.</p>
